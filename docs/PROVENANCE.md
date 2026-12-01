@@ -853,3 +853,21 @@
   redirects from `/app` and `/restaurants/`. All four submission copies
   matched their source files with `cmp`.
 - Reference: [issue #169](https://github.com/DavidZ666/Food_delivery/issues/169).
+
+## M3 release archives, Compose and CI smoke test (#170)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: OpenAI Codex.
+- Artifacts: `docker-compose.yml`, its copy under `docs/milestone3/`,
+  `scripts/build_release.sh`, `scripts/smoke_test.sh` and the
+  `docker-release` job in `.github/workflows/ci.yml`.
+- Purpose and influence: export both amd64 images and use Compose to
+  exercise the loaded archives through nginx before CI publishes them.
+- Validation: `scripts/build_release.sh` exported both archives. In the
+  local Docker rehearsal both services became healthy, the smoke customer
+  signed in after restart, and recreating the volume restored the seed catalog.
+  The submitted Compose copy served the application on port 9090.
+  The integrated checkout passed 1041 pytest tests, 100 Node tests and
+  27 Playwright tests. The persisted-account and reset checks each failed
+  when exercised against the opposite data state.
+- Reference: [issue #170](https://github.com/DavidZ666/Food_delivery/issues/170).
