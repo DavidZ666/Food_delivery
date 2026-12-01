@@ -6,11 +6,17 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.core.config import PROJECT_ROOT
 from app.core.api_contract import preserve_literal_openapi_examples
+from app.core.config import PROJECT_ROOT
+from app.core.errors import DomainError
 from app.routes import auth, cart, customers, health, menu, orders, restaurants
 
 app = FastAPI()
+
+
+@app.exception_handler(DomainError)
+async def domain_error_response(_request: Request, exc: DomainError) -> JSONResponse:
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
 
 @app.exception_handler(RequestValidationError)

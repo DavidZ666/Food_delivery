@@ -1,5 +1,19 @@
 # AI Use and Provenance
 
+## M3 domain error responses (#161)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: OpenAI Codex.
+- Artifacts: `app/core/errors.py`, `app/main.py`,
+  `docs/decisions/error-handling.md`, and `tests/test_domain_errors.py`.
+- Purpose and influence: provide a common HTTP mapping for errors raised by
+  new services while preserving existing route responses and storage failures.
+- Validation: before handler registration all five domain-response cases failed.
+  After registration the full strict pytest run passed 1054 tests, Node passed
+  100 frontend tests and Playwright passed 27 browser tests. The cases cover
+  the JSON detail, built-in exception compatibility and plain-text 500 response.
+- Reference: [issue #161](https://github.com/DavidZ666/Food_delivery/issues/161).
+
 ## M2 submission closeout (#102)
 
 - Label: AI-GENERATED; AI tool: OpenAI Codex, requested by the repository user.
