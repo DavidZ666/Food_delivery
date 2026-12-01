@@ -1,0 +1,14 @@
+.git
+.venv
+node_modules
+test-results
+playwright-report
+references
+dist
+.demo
+agents.md
+.env
+.env.*
+**/__pycache__
+**/.pytest_cache
+**/*.tar
