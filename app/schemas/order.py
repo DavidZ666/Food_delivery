@@ -10,8 +10,9 @@ from app.schemas.customer import DeliveryAddress
 from app.schemas.restaurant import RequiredText
 
 
-# Only the initial status exists in M2; later lifecycle states extend this.
-OrderStatus = Literal["placed"]
+# Allowed moves between statuses live in app/services/order_lifecycle.py (#140).
+OrderStatus = Literal["placed", "preparing", "ready_for_pickup", "out_for_delivery", "delivered", "cancelled"]
+TERMINAL_ORDER_STATUSES = frozenset({"delivered", "cancelled"})
 Money = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 _UTC_TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z")
 
@@ -24,6 +25,11 @@ def _check_utc_timestamp(value: str) -> str:
 
 
 UtcTimestamp = Annotated[str, AfterValidator(_check_utc_timestamp)]
+
+
+def _instant(value: str) -> datetime:
+    """Parse a stored timestamp for ordering; string order is wrong with fractional seconds."""
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
 def utc_timestamp(now: datetime | None = None) -> str:
@@ -50,6 +56,15 @@ class OrderItem(BaseModel):
         return self
 
 
+class OrderStatusChange(BaseModel):
+    """One entry of an order's status history: the status entered and when."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: OrderStatus
+    at: UtcTimestamp
+
+
 class Order(BaseModel):
     """Stored and returned order. Totals are stored, unlike a cart's derived totals."""
 
@@ -64,9 +79,10 @@ class Order(BaseModel):
     total: Money
     status: OrderStatus
     created_at: UtcTimestamp
+    status_history: list[OrderStatusChange] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def check_items_and_totals(self):
+    def check_items_totals_and_history(self):
         product_ids = [item.product_id for item in self.items]
         if len(set(product_ids)) != len(product_ids):
             raise ValueError("Order items must have unique product IDs")
@@ -75,7 +91,24 @@ class Order(BaseModel):
         if self.total != self.subtotal:
             # No tax, fees or delivery charge in M2.
             raise ValueError("total must equal subtotal")
+        self._check_status_history()
         return self
+
+    def _check_status_history(self) -> None:
+        if not self.status_history:
+            # Records saved before M3 have no history; only a placed order can be one.
+            if self.status != "placed":
+                raise ValueError("status_history is required once an order leaves placed")
+            self.status_history = [OrderStatusChange(status="placed", at=self.created_at)]
+            return
+        first, last = self.status_history[0], self.status_history[-1]
+        if first.status != "placed" or first.at != self.created_at:
+            raise ValueError("status_history must start with placed at created_at")
+        if last.status != self.status:
+            raise ValueError("The last status_history entry must match status")
+        instants = [_instant(change.at) for change in self.status_history]
+        if any(later < earlier for earlier, later in zip(instants, instants[1:])):
+            raise ValueError("status_history timestamps must not decrease")
 
 
 class CartConsumption(BaseModel):
