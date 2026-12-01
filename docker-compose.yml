@@ -1,0 +1,31 @@
+name: bytebites
+
+services:
+  backend:
+    image: bytebites-backend:m3
+    platform: linux/amd64
+    pull_policy: never
+    environment:
+      FOOD_DELIVERY_DATA_DIR: /srv/data
+    volumes:
+      - bytebites-data:/srv/data
+    restart: unless-stopped
+
+  frontend:
+    image: bytebites-frontend:m3
+    platform: linux/amd64
+    pull_policy: never
+    ports:
+      - "${BYTEBITES_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+    restart: unless-stopped
+
+volumes:
+  bytebites-data:

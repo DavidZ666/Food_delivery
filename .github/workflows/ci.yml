@@ -81,3 +81,60 @@ jobs:
           path: pytest-results.xml
           if-no-files-found: ignore
           retention-days: 7
+
+  docker-release:
+    name: Docker release smoke test (linux/amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SMOKE_CUSTOMER_EMAIL: release-smoke@bytebites.example
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Verify the submitted Compose copy
+        run: cmp docker-compose.yml docs/milestone3/docker-compose.yml
+
+      - name: Build and export both release images
+        run: scripts/build_release.sh
+
+      - name: Reload the release archives
+        run: |
+          docker image rm bytebites-backend:m3 bytebites-frontend:m3
+          docker load -i dist/backend-m3.tar
+          docker load -i dist/frontend-m3.tar
+
+      - name: Smoke-test the loaded release and restart
+        run: |
+          docker compose up -d --no-build --pull never --wait
+          scripts/smoke_test.sh http://localhost:8080
+          docker compose restart
+          docker compose up -d --no-build --pull never --wait
+          scripts/smoke_test.sh http://localhost:8080 --check-persisted
+
+      - name: Recreate the data volume and test the override port
+        env:
+          BYTEBITES_PORT: "9090"
+        run: |
+          docker compose down -v
+          docker compose -f docs/milestone3/docker-compose.yml up -d --wait
+          scripts/smoke_test.sh http://localhost:9090 --check-reset
+
+      - name: Print Docker logs on failure
+        if: ${{ failure() }}
+        run: docker compose logs --no-color
+
+      - name: Stop the test deployment
+        if: ${{ always() }}
+        run: docker compose down -v
+
+      - name: Upload the tested release archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-release-images
+          path: |
+            dist/backend-m3.tar
+            dist/frontend-m3.tar
+          if-no-files-found: error
+          compression-level: 0
