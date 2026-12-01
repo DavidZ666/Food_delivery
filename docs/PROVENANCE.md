@@ -836,3 +836,20 @@
   check was not committed. `git diff --check` and `git diff --exit-code data/`
   passed.
 - PR: #126.
+
+## M3 runtime images and reverse proxy (#169)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: OpenAI Codex.
+- Artifacts: `.dockerignore`, `docker/backend/Dockerfile`,
+  `docker/frontend/Dockerfile`, `docker/frontend/nginx.conf` and their
+  submission copies under `docs/milestone3/`.
+- Purpose and influence: package the single-worker backend with writable seed
+  data and serve the frontend and API through one public nginx port.
+- Validation: both `docker buildx build --platform linux/amd64 --load`
+  builds passed. The backend reported healthy and ran as UID 10001. On port
+  8080 the proxy served the frontend, API documentation and restaurant data,
+  supported registration and sign-in, and preserved the published port in
+  redirects from `/app` and `/restaurants/`. All four submission copies
+  matched their source files with `cmp`.
+- Reference: [issue #169](https://github.com/DavidZ666/Food_delivery/issues/169).
