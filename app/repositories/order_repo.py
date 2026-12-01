@@ -1,8 +1,22 @@
+import copy
+from typing import Callable
+
 from pydantic import TypeAdapter
 
 from app.core.config import get_data_dir
+from app.core.errors import NotFoundError
 from app.repositories.json_store import read_json_array, update_json
 from app.schemas.order import CartConsumption, Order, OrderRecord
+
+
+class OrderRecordNotFoundError(NotFoundError):
+    pass
+
+
+# Checkout's snapshot; a stored order may change its status and history, never these.
+SNAPSHOT_FIELDS = ("order_id", "customer_id", "restaurant_id", "restaurant_name", "delivery_address",
+                   "items", "subtotal", "total", "created_at", "cart_consumption")
+_MISSING = object()
 
 
 def _path():
@@ -76,3 +90,25 @@ def create(fields: dict) -> dict:
         return updated, created
 
     return update_json(_path(), append)
+
+
+def update_order(order_id: int, change: Callable[[dict], dict]) -> dict:
+    """Replace one stored order with change(deep_copy_of_record) in one transaction; return it without cart_consumption.
+
+    change runs inside the storage lock, so a check it makes against the current
+    record cannot be invalidated by a concurrent update. If it raises, nothing is written.
+    """
+    def replace(records):
+        _validate_records(records)
+        index = next((i for i, record in enumerate(records) if record["order_id"] == order_id), None)
+        if index is None:
+            raise OrderRecordNotFoundError("Order not found")
+        old = records[index]
+        new = change(copy.deepcopy(old))
+        if any(old.get(field, _MISSING) != new.get(field, _MISSING) for field in SNAPSHOT_FIELDS):
+            raise ValueError("Order snapshot fields are immutable")
+        updated = [*records[:index], new, *records[index + 1:]]
+        _validate_records(updated)
+        return updated, _public(new)
+
+    return update_json(_path(), replace)
