@@ -46,7 +46,7 @@ def accounts(data_dir):
             "email": f"{name}@example.com", "role": role, "is_active": active,
         })
         for name, role, active in [
-            ("customer", "customer", True), ("admin", "admin", True),
+            ("customer", "customer", True), ("admin", "admin", True), ("driver", "driver", True),
             ("inactive_owner", "restaurant_owner", False),
         ]
     }
@@ -76,8 +76,8 @@ def test_writes_without_valid_credentials_are_401(
 
 
 @pytest.mark.parametrize("method,path,body,status", WRITES)
-@pytest.mark.parametrize("account", ["customer", "inactive_owner"])
-def test_writes_by_customers_or_inactive_accounts_are_403(
+@pytest.mark.parametrize("account", ["customer", "driver", "inactive_owner"])
+def test_writes_by_disallowed_roles_or_inactive_accounts_are_403(
     anonymous_client, accounts, data_dir, method, path, body, status, account,
 ):
     before = storage(data_dir)

@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from app.schemas.restaurant import PartialUpdate, RequiredText
 
 
-Role = Literal["customer", "restaurant_owner", "admin"]
+Role = Literal["customer", "restaurant_owner", "admin", "driver"]
 
 # Login identifier. Trimmed and lowercased so uniqueness is case-insensitive.
 Email = Annotated[

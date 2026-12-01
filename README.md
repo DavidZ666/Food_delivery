@@ -57,14 +57,15 @@ The application runs at http://127.0.0.1:8000.
 
 Press Ctrl+C in the terminal to stop the server.
 
-### Management accounts
+### Account roles
 
-Registration only creates customers, and restaurant and menu writes need a
-restaurant owner or admin. Register an account, stop the server, then set its
-role (`customer`, `restaurant_owner` or `admin`):
+Registration assigns the `customer` role. Restaurant and menu writes require
+`restaurant_owner` or `admin`. To assign a role, register an account, stop the
+server, and run `python -m scripts.set_role EMAIL ROLE`. The supported roles are
+`customer`, `restaurant_owner`, `admin`, and `driver`.
 
 ```bash
-python -m scripts.set_role ada@example.com restaurant_owner
+python -m scripts.set_role ada@example.com driver
 ```
 
 The role is stored in `data/customers.json` and applies from the next request.

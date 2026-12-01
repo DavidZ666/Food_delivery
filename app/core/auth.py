@@ -47,6 +47,9 @@ def require_roles(*roles: Role) -> Callable[..., CustomerRead]:
 
 
 require_management = require_roles("restaurant_owner", "admin")
+require_admin = require_roles("admin")
+require_driver = require_roles("driver")
+require_driver_or_admin = require_roles("driver", "admin")
 
 
 def require_customer_owner(

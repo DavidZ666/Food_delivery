@@ -14,9 +14,9 @@ from app.schemas.customer import CustomerRead
 
 PASSWORD = "guard-test-password"
 PASSWORD_HASH = customer_auth.hash_password(PASSWORD)
-ROLES = ("customer", "restaurant_owner", "admin")
+ROLES = ("customer", "restaurant_owner", "admin", "driver")
 PROTECTED_PATHS = (
-    "/current", "/customer", "/restaurant-owner", "/admin", "/management",
+    "/current", "/customer", "/restaurant-owner", "/admin", "/management", "/driver", "/driver-or-admin",
     "/customers/1/profile",
 )
 
@@ -48,13 +48,15 @@ def guarded_client(accounts):
     def current(customer: Annotated[CustomerRead, Depends(auth.get_current_customer)]):
         return customer
 
-    for path, roles in (
-        ("/customer", ("customer",)),
-        ("/restaurant-owner", ("restaurant_owner",)),
-        ("/admin", ("admin",)),
-        ("/management", ("restaurant_owner", "admin")),
+    for path, guard in (
+        ("/customer", auth.require_roles("customer")),
+        ("/restaurant-owner", auth.require_roles("restaurant_owner")),
+        ("/admin", auth.require_admin),
+        ("/management", auth.require_management),
+        ("/driver", auth.require_driver),
+        ("/driver-or-admin", auth.require_driver_or_admin),
     ):
-        app.add_api_route(path, auth.require_roles(*roles), methods=["GET"])
+        app.add_api_route(path, guard, methods=["GET"])
 
     @app.get("/customers/{customer_id}/profile")
     def owned(customer: Annotated[CustomerRead, Depends(auth.require_customer_owner)]):
@@ -167,6 +169,8 @@ def test_deleted_account_invalidates_existing_token(guarded_client, accounts, da
     ("/restaurant-owner", {"restaurant_owner"}),
     ("/admin", {"admin"}),
     ("/management", {"restaurant_owner", "admin"}),
+    ("/driver", {"driver"}),
+    ("/driver-or-admin", {"driver", "admin"}),
 ])
 def test_role_matrix(guarded_client, accounts, data_dir, role, path, allowed):
     before = (data_dir / "customers.json").read_bytes()
@@ -184,7 +188,8 @@ def test_role_change_applies_to_existing_token(guarded_client, accounts, data_di
     assert guarded_client.get("/admin", headers=headers).status_code == 200
     path = data_dir / "customers.json"
     records = json.loads(path.read_text(encoding="utf-8"))
-    records[-1]["role"] = "customer"
+    admin = next(record for record in records if record["id"] == accounts["admin"]["id"])
+    admin["role"] = "customer"
     path.write_text(json.dumps(records), encoding="utf-8")
     assert_forbidden(guarded_client.get("/admin", headers=headers))
     response = guarded_client.get("/customer", headers=headers)
@@ -203,12 +208,53 @@ def test_customer_ownership(guarded_client, accounts, data_dir):
     assert (data_dir / "customers.json").read_bytes() == before
 
 
-@pytest.mark.parametrize("role", ["restaurant_owner", "admin"])
+@pytest.mark.parametrize("role", ["restaurant_owner", "admin", "driver"])
 def test_non_customer_cannot_pass_ownership_even_with_matching_id(guarded_client, accounts, role):
     account = accounts[role]
     assert_forbidden(guarded_client.get(
         f"/customers/{account['id']}/profile", headers=bearer(account),
     ))
+
+
+@pytest.mark.parametrize("method,route,body", [
+    ("GET", "cart", None),
+    ("POST", "cart", None),
+    ("POST", "cart/items", {"product_id": 1, "quantity": 1}),
+    ("PATCH", "cart/items/1", {"quantity": 2}),
+    ("DELETE", "cart/items/1", None),
+    ("DELETE", "cart/items", None),
+    ("POST", "checkout", None),
+])
+def test_driver_cannot_use_cart_or_checkout(anonymous_client, accounts, method, route, body):
+    driver = accounts["driver"]
+    assert_forbidden(anonymous_client.request(
+        method, f"/customers/{driver['id']}/{route}", json=body, headers=bearer(driver),
+    ))
+
+
+def test_driver_can_read_and_update_own_profile_only(anonymous_client, accounts):
+    driver = accounts["driver"]
+    headers = bearer(driver)
+    path = f"/customers/{driver['id']}"
+    other_path = f"/customers/{accounts['customer']['id']}"
+    expected = CustomerRead.model_validate(driver).model_dump()
+    change = {"name": "Delivery Driver"}
+
+    profile = anonymous_client.get(path, headers=headers)
+    assert profile.status_code == 200
+    assert profile.json() == expected
+    assert_forbidden(anonymous_client.get(other_path, headers=headers))
+    assert_forbidden(anonymous_client.patch(other_path, json=change, headers=headers))
+
+    updated = anonymous_client.patch(path, json=change, headers=headers)
+    assert updated.status_code == 200
+    assert updated.json() == {**expected, **change}
+    assert anonymous_client.get(path, headers=headers).json() == updated.json()
+
+
+def test_openapi_customer_role_lists_supported_roles(anonymous_client):
+    schemas = anonymous_client.get("/openapi.json").json()["components"]["schemas"]
+    assert schemas["CustomerRead"]["properties"]["role"]["enum"] == list(ROLES)
 
 
 @pytest.mark.parametrize("content", ["{bad", "{}", '[{"id": 1}]'])

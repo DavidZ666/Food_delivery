@@ -232,7 +232,8 @@ are implemented.
 - `CustomerUpdate`: optional `name`, `phone`, `delivery_address`; the address
   merges by subfield. Empty objects, nulls and other fields return 422.
 - `CustomerRead`: `id`, `name`, `email`, `phone`, `delivery_address`, `role`
-  (`customer`, `restaurant_owner` or `admin`), `is_active`. Never includes the password hash.
+  (`customer`, `restaurant_owner`, `admin`, or `driver`), `is_active`. Never includes
+  the password hash.
 - `LoginRequest`: `email`, `password`. `TokenResponse`: `access_token`,
   `token_type: "bearer"`, `customer` (`CustomerRead`).
 
@@ -481,7 +482,11 @@ tampering, password secrecy, and generated OpenAPI request/response contracts.
 | Dependency | Behavior |
 |---|---|
 | `get_current_customer` | Resolve the bearer token and reload the active account from storage; return `CustomerRead` without its password hash. Accepts any supported role. |
-| `require_roles(*roles)` | Require one of the explicitly allowed roles: `customer`, `restaurant_owner`, `admin`. No role inheritance; an empty allowlist denies everyone; unknown role names raise `ValueError` when the guard is defined. |
+| `require_roles(*roles)` | Require one of the explicitly allowed roles from `customer`, `restaurant_owner`, `admin`, and `driver`. Each guard grants only its listed roles. An empty allowlist denies everyone. Unknown role names raise `ValueError` when the guard is defined. |
+| `require_management` | Require `restaurant_owner` or `admin`. |
+| `require_admin` | Require `admin`. |
+| `require_driver` | Require `driver`. |
+| `require_driver_or_admin` | Require `driver` or `admin`. |
 | `require_customer_owner` | Require the `customer` role and a matching `customer_id` path parameter. No admin bypass; endpoints allowing administrators must define that policy separately. |
 
 Compose the dependencies with `Depends`, for example:
@@ -523,7 +528,7 @@ POST/PATCH `/restaurants` and POST/PATCH/DELETE `/restaurants/{restaurant_id}/me
 depend on `require_management` (`require_roles("restaurant_owner", "admin")`).
 All GET browsing routes stay public. Writes without valid bearer credentials
 return 401 `{"detail":"Invalid credentials"}` with `WWW-Authenticate: Bearer`;
-customers and inactive accounts receive 403 `{"detail":"Forbidden"}`.
+customers, drivers, and inactive accounts receive 403 `{"detail":"Forbidden"}`.
 Authentication is checked before request validation, so an unauthenticated
 invalid body returns 401, not 422. Rejected requests do not modify storage.
 OpenAPI declares HTTP bearer security and 401/403 examples on the five writes only.
@@ -531,7 +536,8 @@ Restaurants have no stored owner yet, so any active restaurant owner may manage
 any restaurant.
 
 No API route assigns roles. `python -m scripts.set_role EMAIL ROLE` (#123) sets
-the role of a registered account locally; run it with the server stopped.
+the role of a registered account locally. Run it with the server stopped.
+Accepted roles are `customer`, `restaurant_owner`, `admin`, and `driver`.
 
 The frontend sends `sessionStorage["accessToken"]`, stored by the sign-in page
 (#95), as a bearer token when present. On 401 it clears the stored session and
@@ -546,9 +552,8 @@ write tests use a seeded restaurant owner. Browser tests sign in through
 ### Profile and deactivation (#75)
 
 GET/PATCH `/customers/{customer_id}` and POST `/customers/{customer_id}/deactivate`
-depend on `require_account_access`: an active signed-in account may manage its
-own ID, and an `admin` may manage any ID. Unlike `require_customer_owner`, this
-allows administrators and restaurant owners managing their own account.
+depend on `require_account_access`. Every active signed-in account, including a
+driver, may manage its own profile. An `admin` may manage any account.
 
 - Order of checks: 401 credentials, 403 inactive account or another account,
   422 request validation, then 404 `{"detail":"Customer not found"}` (reachable
@@ -571,9 +576,8 @@ validation and OpenAPI security.
 
 `GET` and `POST /customers/{customer_id}/cart` (`app/routes/cart.py`,
 `app/services/cart_service.py`) depend on `require_customer_owner`: only the
-active `customer` whose ID is in the path may use the cart. Administrators and
-restaurant owners receive 403, including for their own IDs, as the contract
-above says carts require the cart owner's token.
+active `customer` whose ID is in the path may use the cart. Administrators,
+restaurant owners, and drivers receive 403, including for their own IDs.
 
 - POST creates an empty cart and returns 201, or returns the existing cart
   unchanged with 200. It never creates a second active cart; a concurrent create

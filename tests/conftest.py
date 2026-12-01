@@ -1,10 +1,12 @@
 import json
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.core import customer_auth
 from app.main import app
+from app.repositories import customer_repo
 
 SAMPLE_RESTAURANTS = [
     {
@@ -43,6 +45,7 @@ SAMPLE_RESTAURANTS = [
 ]
 
 
+ACCOUNT_PASSWORD = "m3-test-password"
 MANAGER_PASSWORD = "manager-test-password"
 MANAGER = {
     "id": 1, "name": "Manager", "email": "manager@example.com", "phone": "250-555-0100",
@@ -79,3 +82,56 @@ def client(data_dir, manager_headers):
 @pytest.fixture
 def anonymous_client(data_dir):
     return TestClient(app)
+
+
+@pytest.fixture
+def make_account(data_dir):
+    """Create an account with the requested role and return its ID and bearer headers."""
+    def create(role, *, active=True, name=None):
+        account = customer_repo.create({
+            "name": name if name is not None else f"M3 {role.replace('_', ' ').title()}",
+            "email": f"m3-{uuid4().hex}@example.com",
+            "phone": MANAGER["phone"],
+            "delivery_address": MANAGER["delivery_address"],
+            "password_hash": customer_auth.hash_password(ACCOUNT_PASSWORD),
+            "role": role,
+            "is_active": active,
+        })
+        account_id = account["id"]
+        return account_id, {"Authorization": f"Bearer {customer_auth.issue_token(account_id)}"}
+
+    return create
+
+
+@pytest.fixture
+def place_order(client, make_account, data_dir):
+    """Place an order via checkout using (name, price, quantity) triples."""
+    def place(items=(("Taco", 5.0, 2),), restaurant_id=101, customer=None):
+        for name in ("products.json", "carts.json", "orders.json"):
+            path = data_dir / name
+            if not path.exists():
+                path.write_text("[]", encoding="utf-8")
+
+        customer_id, headers = make_account("customer") if customer is None else customer
+        customer_path = f"/customers/{customer_id}"
+        cart_path = f"{customer_path}/cart"
+        cart = client.post(cart_path, headers=headers)
+        assert cart.status_code in (200, 201), cart.text
+
+        for name, price, quantity in items:
+            product = client.post(
+                f"/restaurants/{restaurant_id}/menu",
+                json={"name": name, "category": "Main", "price": price},
+            )
+            assert product.status_code == 201, product.text
+            item = client.post(
+                f"{cart_path}/items", headers=headers,
+                json={"product_id": product.json()["product_id"], "quantity": quantity},
+            )
+            assert item.status_code == 200, item.text
+
+        order = client.post(f"{customer_path}/checkout", headers=headers)
+        assert order.status_code == 201, order.text
+        return order.json()
+
+    return place
