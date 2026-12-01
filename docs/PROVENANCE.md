@@ -31,6 +31,22 @@
   user and excluded from this closeout. No lab participation, personal authorship,
   meeting date or teammate approval is fabricated. Publication follows review.
 
+## Driver role and shared M3 fixtures (#139)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: OpenAI Codex.
+- Artifacts: the account schema and auth guards, README and API contract,
+  `frontend/js/order-status.js`, its Node tests, and the account, guard,
+  management, CLI and fixture tests in `tests/`.
+- Purpose and influence: provision the driver role through the existing CLI,
+  check its permissions, and supply isolated account and checkout factories
+  and shared order status labels for subsequent M3 tasks.
+- Validation: the driver CLI regression failed before the role was added.
+  Strict pytest passed 1074 tests, Node passed 108 tests and Playwright passed
+  27 browser tests. Repeated checkout tests covered fresh and reused accounts.
+  `git diff --exit-code data/` passed.
+- Reference: [issue #139](https://github.com/DavidZ666/Food_delivery/issues/139).
+
 ## M2 integration role coverage (#101)
 
 - Label: AI-GENERATED; AI tool: OpenAI Codex, at the repository user's request.

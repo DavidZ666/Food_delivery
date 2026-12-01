@@ -1,5 +1,8 @@
-"""Local command that grants management roles (#123)."""
+"""Local command that assigns account roles (#123, #139)."""
 import json
+from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
@@ -39,6 +42,21 @@ def test_role_can_be_returned_to_customer(data_dir):
     [manager] = json.loads(stored(data_dir))
     assert main([MANAGER["email"], "customer"]) == 0
     assert json.loads(stored(data_dir)) == [{**manager, "role": "customer"}]
+
+
+def test_driver_role_can_be_assigned_from_the_module_cli(data_dir):
+    [manager] = json.loads(stored(data_dir))
+    result = subprocess.run(
+        [sys.executable, "-m", "scripts.set_role", MANAGER["email"], "driver"],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        encoding="utf-8",
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == f"{MANAGER['email']} is now driver.\n"
+    assert json.loads(stored(data_dir)) == [{**manager, "role": "driver"}]
 
 
 def test_unknown_email_fails_without_changes(data_dir, capsys):
