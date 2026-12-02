@@ -102,6 +102,7 @@ def test_checkout_saves_snapshot_and_clears_cart(http, accounts, data_dir):
     assert {key: order[key] for key in ("order_id", "customer_id", "restaurant_id", "status")} == {
         "order_id": 1, "customer_id": ada["id"], "restaurant_id": 101, "status": "placed"}
     assert order["delivery_address"] == ADDRESS
+    assert order["restaurant_name"] == "Testaurant"
     assert order["items"] == [
         {"product_id": 1, "name": "Taco", "unit_price": 4.5, "quantity": 2, "line_total": 9.0},
         {"product_id": 2, "name": "Mint", "unit_price": 0.1, "quantity": 3, "line_total": 0.3},

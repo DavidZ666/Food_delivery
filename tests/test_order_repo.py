@@ -55,8 +55,9 @@ def stored(path):
 # Schemas
 
 def test_order_keeps_the_snapshot_as_stored():
-    assert Order.model_validate(order()).model_dump() == with_history(order())
-    assert Order.model_validate(with_history(order())).model_dump() == with_history(order())
+    expected = {**with_history(order()), "restaurant_name": None}
+    assert Order.model_validate(order()).model_dump() == expected
+    assert Order.model_validate(with_history(order())).model_dump() == expected
 
 
 def test_totals_are_stored_snapshots_and_must_be_consistent():
@@ -87,6 +88,8 @@ def test_line_totals_round_to_cents():
     {"status": "delivered"},
     {"status": None},
     {"restaurant_id": 0},
+    {"restaurant_name": " "},
+    {"restaurant_name": 123},
     {"customer_id": "1"},
     {"delivery_address": {**ADDRESS, "city": ""}},
     {"delivery_address": {**ADDRESS, "country": "CA"}},
@@ -127,7 +130,7 @@ def test_create_allocates_ids_from_storage_and_preserves_records(storage):
 
     created = order_repo.create(snapshot(customer_id=2))
 
-    assert created == with_history(order(order_id=6, customer_id=2))
+    assert created == {**with_history(order(order_id=6, customer_id=2)), "restaurant_name": None}
     assert stored(storage) == [existing, created]
     assert order_repo.create(snapshot())["order_id"] == 7
 

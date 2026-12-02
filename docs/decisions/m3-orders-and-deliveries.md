@@ -51,3 +51,33 @@ As with every JSON write, this relies on one application process
 
 [Lifecycle tests](../../tests/test_order_lifecycle.py) ·
 [Checkout tests](../../tests/test_checkout.py)
+
+## Order snapshots
+
+Checkout copies display and financial facts into the order. Subsequent reads
+return those saved values, without joining the current menu, restaurant or
+customer profile. Renaming a restaurant, changing a price, deleting an item,
+changing an address or deactivating a customer must not rewrite order history.
+
+| Snapshot (copied at checkout, never changes) | Reference (ID only) |
+| --- | --- |
+| item `name`, `unit_price`, `quantity`, `line_total`; order `subtotal`, `total`, `delivery_address`, `restaurant_name`, `created_at` | `customer_id`, `restaurant_id`, item `product_id` |
+
+Reference IDs also remain immutable; they identify the original records but do
+not make historical display values follow changes to those records. Lifecycle
+fields (`status`, `status_history`, and future deliveries) change by design.
+
+New orders store the restaurant name read during checkout. If the restaurant is
+missing, checkout raises the existing unavailable-item error (409) and leaves the
+cart and orders unchanged. `restaurant_name` is already in `SNAPSHOT_FIELDS`, so
+the atomic update primitive rejects changes to it.
+
+Older orders without a restaurant-name snapshot remain readable and return
+`restaurant_name: null`. The current name is not a reliable historical value, so
+we neither backfill the file nor substitute a current name in API responses.
+After account deactivation an administrator can still retrieve the order, even
+though the deactivated customer cannot authenticate to read it.
+
+[History integrity tests](../../tests/test_order_history_integrity.py) compare the
+entire API response before and after each of the five live-record changes and
+also verify that the order file is unchanged.
