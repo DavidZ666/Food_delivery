@@ -1,5 +1,28 @@
 # AI Use and Provenance
 
+## M3 order lifecycle and atomic order updates (#140)
+
+- Student: Spencer Stephen (GitHub `SpencerS04`).
+- Label: AI-GENERATED; AI tool: Claude Code (Claude Opus 5.5).
+- Artifacts: `app/schemas/order.py` (lifecycle statuses, `OrderStatusChange`,
+  `status_history` validation), `update_order` in
+  `app/repositories/order_repo.py`, `app/services/order_lifecycle.py`, the
+  initial history entry in `app/services/checkout_service.py`,
+  `tests/test_order_lifecycle.py`, the updated expectations in
+  `tests/test_order_repo.py` and `tests/test_checkout.py`,
+  `docs/decisions/m3-orders-and-deliveries.md` and the M3 order lifecycle
+  section of `docs/API_CONTRACT.md`.
+- Purpose and influence: give later M3 order and delivery routes one transition
+  table and one storage primitive. The status check runs inside the storage
+  transaction, so conflicting concurrent changes cannot both succeed. Orders
+  stored before M3 still load and are returned with a one-entry history.
+- Validation: the strict pytest run passed 1224 tests, including all 108
+  `(current, target, actor)` cases, snapshot-field and no-write failure cases,
+  legacy normalization and a two-thread `Barrier` race in which exactly one
+  change succeeds. Node passed 108 frontend tests. `git diff --exit-code data/`
+  and `git diff --check` passed.
+- Reference: [issue #140](https://github.com/DavidZ666/Food_delivery/issues/140).
+
 ## M3 domain error responses (#161)
 
 - Student: Zihan Tao (GitHub `freesialuo`).

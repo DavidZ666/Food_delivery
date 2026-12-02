@@ -108,6 +108,8 @@ def test_checkout_saves_snapshot_and_clears_cart(http, accounts, data_dir):
     ]
     assert order["subtotal"] == order["total"] == 9.3
     assert order["created_at"].endswith("Z")
+    assert order["status_history"] == [{"status": "placed", "at": order["created_at"]}]
+    assert order_repo.list_all()[0]["status_history"] == order["status_history"]
     assert cart_of(ada) == {"cart_id": cart_id, "customer_id": ada["id"], "restaurant_id": None, "items": []}
     assert cart_of(accounts["bob"])["items"]  # other carts untouched
 

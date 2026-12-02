@@ -46,11 +46,13 @@ def checkout(customer_id: int) -> Order:
         subtotal = round(sum(item["line_total"] for item in items), 2)
         if not isfinite(subtotal):
             raise cart_service.CartTotalError("Cart total is too large")
+        created_at = utc_timestamp()
         order = order_repo.create({
             "customer_id": customer_id, "restaurant_id": cart["restaurant_id"],
             "delivery_address": customer.delivery_address.model_dump(),
             "items": items, "subtotal": subtotal, "total": subtotal,
-            "status": "placed", "created_at": utc_timestamp(),
+            "status": "placed", "created_at": created_at,
+            "status_history": [{"status": "placed", "at": created_at}],
             "cart_consumption": {"cart_id": cart["cart_id"],
                                  "generation": cart.get("checkout_generation", 0)},
         })

@@ -329,11 +329,16 @@ order (ascending `order_id`).
 
 - `Order`: `order_id`, `customer_id`, `restaurant_id`, `delivery_address`
   (the customer `DeliveryAddress` at checkout), `items`, `subtotal`, `total`,
-  `status`, `created_at`. New snapshots with unknown fields are rejected.
+  `status`, `created_at`, `status_history`. New snapshots with unknown fields
+  are rejected.
 - `OrderItem`: `product_id`, `name`, `unit_price` (> 0), `quantity` (JSON
   integer >= 1), `line_total`. At least one item; a product appears once.
-- `status`: `placed`, the initial and only M2 status. Later lifecycle states
-  extend this enum.
+- `status`: one of `placed`, `preparing`, `ready_for_pickup`,
+  `out_for_delivery`, `delivered`, `cancelled` (#140). Checkout creates `placed`
+  orders; see [M3 order lifecycle contract](#m3-order-lifecycle-contract) for the
+  allowed changes.
+- `status_history`: `OrderStatusChange[]` (`status`, `at`), oldest first. It is
+  always present in responses and starts with `placed` at `created_at`.
 - `created_at`: UTC ISO 8601 with a `Z` suffix, for example
   `2026-11-04T18:30:00Z` (fractional seconds allowed). `utc_timestamp()` formats it.
 - Unlike carts, an order is a historical record: `line_total`, `subtotal` and
@@ -370,7 +375,8 @@ POST `/customers/{customer_id}/checkout` (no body) returns 201 with the saved
    exist; otherwise 409 `Menu item is unavailable`. Current names and prices are
    used, so a price change is not an error. A total outside the finite numeric
    range returns 422 `Cart total is too large`.
-3. The order snapshot (status `placed`, current UTC `created_at`, the customer's
+3. The order snapshot (status `placed`, current UTC `created_at`, a
+   `status_history` of `placed` at that `created_at`, the customer's
    current `delivery_address`, stored totals) and its cart-consumption receipt are
    saved together in one atomic replacement of `orders.json`. That receipt makes
    the cart empty (`restaurant_id: null`, same `cart_id`). Checkout does not write
@@ -423,6 +429,53 @@ ascending `order_id` (200 `[]` when there are none). GET
 Verification: `python -m pytest tests/test_order_retrieval.py -q` covers history
 and single reads, ownership and admin access, 401/403/404/422, snapshot integrity
 after menu edits and deletion, restart persistence, storage errors and OpenAPI.
+
+## M3 order lifecycle contract
+
+Statuses: `placed` → `preparing` → `ready_for_pickup` → `out_for_delivery` →
+`delivered`, or `cancelled`. `delivered` and `cancelled` are terminal.
+`app/services/order_lifecycle.py` holds the single transition table:
+
+| From | To | Allowed actors |
+| --- | --- | --- |
+| `placed` | `preparing` | `management` |
+| `preparing` | `ready_for_pickup` | `management` |
+| `ready_for_pickup` | `out_for_delivery` | `delivery` |
+| `out_for_delivery` | `delivered` | `delivery` |
+| `placed` | `cancelled` | `customer`, `management` |
+| `preparing` | `cancelled` | `management` |
+
+Any other `(current, target, actor)` combination, including any change out of
+a terminal status, raises `InvalidOrderTransitionError`: 409
+`{"detail":"Cannot change order status from <current> to <target>"}` once a
+route exposes it. An unknown order ID raises `OrderRecordNotFoundError`: 404
+`{"detail":"Order not found"}`. This task adds no HTTP routes.
+
+`status_history` format:
+
+```json
+"status_history": [
+  {"status": "placed", "at": "2026-11-04T18:30:00Z"},
+  {"status": "preparing", "at": "2026-11-04T18:41:07.512340Z"}
+]
+```
+
+- Each `at` uses the `created_at` timestamp format. The first entry is `placed`
+  at exactly `created_at`. The last entry's `status` equals `status`, and
+  timestamps never decrease (compared as times, not strings).
+- Every accepted change appends one entry. Entries are never edited or removed.
+- Orders stored before M3 have no `status_history`. They are valid only while
+  `placed` and are returned with `[{"status": "placed", "at": created_at}]`.
+  Storage keeps them as written until their first status change.
+- `order_repo.update_order` performs the status check and the write in one
+  storage transaction. Of two concurrent conflicting changes, exactly one
+  succeeds and the other gets 409. Snapshot fields (`order_id`, `customer_id`,
+  `restaurant_id`, `restaurant_name`, `delivery_address`, `items`, `subtotal`,
+  `total`, `created_at`, `cart_consumption`) can never change. A failed update
+  leaves `orders.json` unchanged.
+
+Verification: `python -m pytest tests/test_order_lifecycle.py tests/test_checkout.py -q`.
+Decision: [M3 orders and deliveries](decisions/m3-orders-and-deliveries.md).
 
 ## Registration and sign-in (#73)
 

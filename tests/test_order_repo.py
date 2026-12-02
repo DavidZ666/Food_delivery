@@ -35,6 +35,11 @@ def order(order_id=1, **changes):
     return {"order_id": order_id, **snapshot(**changes)}
 
 
+def with_history(record):
+    """A record as validated: one without a status history gets the initial entry (#140)."""
+    return {**record, "status_history": [{"status": "placed", "at": record["created_at"]}]}
+
+
 @pytest.fixture
 def storage(tmp_path, monkeypatch):
     path = tmp_path / "orders.json"
@@ -50,7 +55,8 @@ def stored(path):
 # Schemas
 
 def test_order_keeps_the_snapshot_as_stored():
-    assert Order.model_validate(order()).model_dump() == order()
+    assert Order.model_validate(order()).model_dump() == with_history(order())
+    assert Order.model_validate(with_history(order())).model_dump() == with_history(order())
 
 
 def test_totals_are_stored_snapshots_and_must_be_consistent():
@@ -121,7 +127,7 @@ def test_create_allocates_ids_from_storage_and_preserves_records(storage):
 
     created = order_repo.create(snapshot(customer_id=2))
 
-    assert created == order(order_id=6, customer_id=2)
+    assert created == with_history(order(order_id=6, customer_id=2))
     assert stored(storage) == [existing, created]
     assert order_repo.create(snapshot())["order_id"] == 7
 
