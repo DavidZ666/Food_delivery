@@ -84,7 +84,8 @@ def list_orders(customer_id: ReadCustomerId):
     "/customers/{customer_id}/orders/{order_id}", response_model=Order, dependencies=ACCOUNT_ACCESS,
     summary="Retrieve one order",
     description=(
-        "Return one stored order snapshot. An unknown order, or an order belonging to "
+        "Return one stored order snapshot with its latest delivery summary (null when absent). "
+        "An unknown order, or an order belonging to "
         "another customer, returns 404 Order not found without revealing whether it exists."
     ),
     responses=ORDER_READ_ERRORS,
