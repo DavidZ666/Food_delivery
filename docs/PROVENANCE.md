@@ -1,5 +1,22 @@
 # AI Use and Provenance
 
+## M3 management order API (#141)
+
+- Label: AI-GENERATED; AI tool: OpenAI Codex, requested by the repository user.
+- Artifacts: `app/schemas/order.py`, `app/services/order_service.py`,
+  `app/routes/order_management.py`, `app/main.py`, `tests/test_order_management.py`,
+  and the management-order sections of `docs/API_CONTRACT.md`.
+- Purpose and influence: expose management order listing, detail and progression
+  using the existing management guard, snapshot conversion, domain errors and
+  atomic lifecycle service. No customer cancellation or frontend changes.
+- Validation: in an isolated checkout, 48 management API tests and the full
+  strict Python suite (1272 tests) passed; Node passed 108 frontend tests.
+  Tests execute the OpenAPI request examples through real checkout and status
+  endpoints, verify customer-visible changes, authorization/validation ordering,
+  and unchanged storage after conflicts and injected write failures. Data-file
+  and diff whitespace checks passed. No manual browser review is claimed.
+- Reference: [issue #141](https://github.com/DavidZ666/Food_delivery/issues/141).
+
 ## M3 restaurant-name snapshots and historical integrity (#147)
 
 - Label: AI-GENERATED; AI tool: OpenAI Codex, requested by the repository user.

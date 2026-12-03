@@ -1,10 +1,12 @@
-# Integrated API contract (M1 and M2)
+# Integrated API contract (M1, M2 and implemented M3 operations)
 
 This documents the implemented restaurant/menu, customer/auth, cart, checkout and
 order behavior. M1 operations remain supported by the integrated M2 system. `/openapi.json` is the machine-readable
 contract and `/docs` is its interactive view. Examples in those operations are
 executed by `tests/test_api_contract.py` using temporary JSON files. They are
 illustrative data, not extra restaurants or products loaded into the application.
+M3 management order reads and progression are documented below; cancellation and
+delivery endpoints are separate follow-up tasks.
 
 ## Transport and operations
 
@@ -26,6 +28,9 @@ See the [M2 submission guide](milestones/M2.md) for the assessed-version procedu
 | GET `/restaurants/{restaurant_id}/menu/{product_id}` | Integer restaurant and product IDs | `MenuItemRead` | 200, 404, 422, 500 |
 | PATCH `/restaurants/{restaurant_id}/menu/{product_id}` | Bearer token, integer IDs, `MenuItemUpdate` | Complete `MenuItemRead` | 200, 401, 403, 404, 422, 500 |
 | DELETE `/restaurants/{restaurant_id}/menu/{product_id}` | Bearer token, integer restaurant and product IDs | No body | 204, 401, 403, 404, 422, 500 |
+| GET `/orders` | Management bearer token; optional `status`, positive integer `restaurant_id` | `Order[]`, ascending `order_id` | 200, 401, 403, 422, 500 |
+| GET `/orders/{order_id}` | Management bearer token; positive integer order ID | `Order` | 200, 401, 403, 404, 422, 500 |
+| POST `/orders/{order_id}/status` | Management bearer token; positive integer order ID; `OrderStatusUpdate` | Updated `Order` | 200, 401, 403, 404, 409, 422, 500 |
 
 `/` redirects to `/app/` (307). Static frontend pages under `/app/` and framework
 documentation routes are not business API operations and are excluded from the
@@ -715,6 +720,64 @@ Verification: `python -m pytest tests/test_cart_edit.py -q` covers all three
 operations, invalid quantities and IDs, missing carts and items, 401, deactivated
 and cross-customer 403, malformed storage, concurrent updates, restart
 persistence and OpenAPI.
+
+## Management order API (#141)
+
+All three `/orders` operations require an active `restaurant_owner` or `admin`
+bearer session. Owners can access orders across all restaurants; restaurant
+ownership scoping is outside this milestone's implementation (D6). Customer
+order reads remain under `/customers/{customer_id}/orders`.
+
+`GET /orders` returns stored snapshots in ascending `order_id` order. The optional
+`status` filter accepts any of the six `OrderStatus` values; `restaurant_id` must
+be a positive integer. Filters combine with AND. No matching orders, including
+an unknown restaurant ID, returns `200 []`; a missing or corrupt orders file is
+instead a storage error. Reads never recalculate historical prices or addresses.
+For example: `GET /orders?status=preparing&restaurant_id=101`.
+
+`GET /orders/{order_id}` returns one stored snapshot with status history, or
+`404 {"detail":"Order not found"}`. Internal fields such as `cart_consumption`
+and unrecognized storage metadata are excluded from these management reads.
+Legacy `placed` orders without history include their implied initial history in
+responses, without rewriting storage.
+
+`POST /orders/{order_id}/status` accepts an `OrderStatusUpdate` object containing
+exactly one required field, `status`: `preparing` or `ready_for_pickup`.
+
+```json
+{"status":"preparing"}
+```
+
+Starting from a `placed` order, this returns the updated `Order` with status
+`preparing` and an appended timestamped history entry. A subsequent request with
+`{"status":"ready_for_pickup"}` advances it again. The customer's order endpoint
+immediately returns the same persisted status and history. All checkout snapshot
+fields remain unchanged. The state check and write use the #140 lifecycle service
+inside one storage transaction; failed transitions do not write.
+
+| Code | Condition and response |
+| --- | --- |
+| 401 | Missing/invalid/expired credentials: `{"detail":"Invalid credentials"}`. |
+| 403 | Inactive account, customer or driver: `{"detail":"Forbidden"}`. |
+| 404 | Unknown positive order ID on detail or progression: `{"detail":"Order not found"}`. |
+| 409 | Invalid progression: `{"detail":"Cannot change order status from X to Y"}`; file unchanged. |
+| 422 | Invalid query/path/body: validation errors in a `detail` array; file unchanged. |
+| 500 | Storage read/validation/write failure: plain-text `Internal Server Error`. |
+
+Jumping from `placed` to `ready_for_pickup`, repeating `preparing`, or advancing
+a cancelled/delivered order returns 409. Requesting `placed`, `cancelled`,
+`out_for_delivery`, `delivered`, an unknown/null status, or extra body fields
+returns 422. Cancellation belongs to #144 and is not exposed here.
+
+Guards run before field/schema validation (`401 → 403 → 422 → 404/409 → 500`).
+Malformed JSON syntax is parsed first and can return 422 before authentication;
+permission tests therefore use syntactically valid JSON.
+
+Verification: `python -m pytest tests/test_order_management.py -q` covers filtering,
+ordering, legacy reads, management/customer consistency, invalid transitions,
+roles and validation precedence, storage failures, and executable Swagger request
+examples. `/docs` exposes both progression request examples and the complete
+response/error schemas.
 
 ## Historical order snapshots (#147)
 

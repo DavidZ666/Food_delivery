@@ -42,6 +42,14 @@ class OrderStatusChange(BaseModel):
     at: UtcTimestamp
 
 
+class OrderStatusUpdate(BaseModel):
+    """Management may only start preparation or mark an order ready for pickup."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["preparing", "ready_for_pickup"]
+
+
 class Order(BaseModel):
     """Stored and returned order. Totals are stored, unlike a cart's derived totals."""
 
