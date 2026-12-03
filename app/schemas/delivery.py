@@ -83,3 +83,11 @@ class DriverRead(BaseModel):
     id: int
     name: str
     phone: str
+
+
+class DeliveryStatusUpdate(BaseModel):
+    """Body of POST /deliveries/{delivery_id}/status (#153); cancellation has its own route."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["picked_up", "delivered"]

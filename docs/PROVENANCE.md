@@ -1,5 +1,29 @@
 # AI Use and Provenance
 
+## M3 delivery pickup, completion and cancellation (#153)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED; AI tool: Claude Code (Claude Opus 5.5).
+- Artifacts: `advance_delivery` and `cancel_delivery` in
+  `app/services/delivery_service.py`, the two new routes in
+  `app/routes/deliveries.py`, `DeliveryStatusUpdate` in
+  `app/schemas/delivery.py`, the delivered-delivery rule in `_validate_records`
+  of `app/repositories/order_repo.py`, `tests/test_delivery_progress.py`, two
+  new storage faults in `tests/test_delivery_storage.py`, and the "Delivery
+  progress and cancellation (#153)" section and storage-table row of
+  `docs/API_CONTRACT.md`.
+- Purpose and influence: let the assigned driver or an admin pick up and
+  complete a delivery, moving the order in the same atomic order-file write,
+  and let admins cancel before pickup so the order can be re-dispatched. The
+  driver ownership check runs inside the transaction and precedes the 409.
+  Storage now also rejects a delivered delivery on an undelivered order.
+- Validation: the new test file first failed with `62 failed` (routes
+  missing), then `62 passed` after implementation; the two new storage faults
+  failed (`2 failed, 60 passed`) before the repository rule and passed after.
+  The full strict Python suite passed 1479 tests and Node passed 108 frontend
+  tests. `git diff --check` and `git diff --exit-code -- data/` were clean.
+- Reference: [issue #153](https://github.com/DavidZ666/Food_delivery/issues/153).
+
 ## M3 delivery dispatch endpoints (#151)
 
 - Student: Zihan Tao (GitHub `freesialuo`).

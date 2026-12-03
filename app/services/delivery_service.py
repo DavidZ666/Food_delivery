@@ -1,17 +1,25 @@
-"""Delivery dispatch (#151): create deliveries, assign drivers and read them.
+"""Delivery dispatch (#151) and progress (#153): create, assign, read, advance and cancel deliveries.
 
 Deliveries are stored inside their order (see order_repo), so every state check
 runs inside the order-file transaction and a failed check writes nothing.
-Dispatch never changes the order: it stays ready_for_pickup until pickup (#153).
+Dispatch never changes the order: it stays ready_for_pickup until pickup, and
+pickup/completion move the order in the same write as the delivery.
 """
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.repositories import customer_repo, order_repo
 from app.schemas.customer import CustomerRead
 from app.schemas.delivery import ACTIVE_DELIVERY_STATUSES, Delivery, DeliveryStatus, DriverRead
 from app.schemas.timestamps import utc_timestamp
+from app.services import order_lifecycle
 
 
 ASSIGNABLE_DELIVERY_STATUSES = frozenset({"pending", "assigned"})
+CANCELLABLE_DELIVERY_STATUSES = ASSIGNABLE_DELIVERY_STATUSES
+# Each allowed delivery step and the order status it moves the order to in the same write.
+DELIVERY_STEPS = {
+    ("assigned", "picked_up"): "out_for_delivery",
+    ("picked_up", "delivered"): "delivered",
+}
 
 
 class OrderNotReadyForPickupError(ConflictError):
@@ -37,6 +45,18 @@ class NotAnActiveDriverError(ConflictError):
 class DeliveryNotAssignableError(ConflictError):
     def __init__(self):
         super().__init__("Delivery can no longer be assigned")
+
+
+class InvalidDeliveryTransitionError(ConflictError):
+    def __init__(self, current: str, target: str):
+        super().__init__(f"Cannot change delivery status from {current} to {target}")
+        self.current = current
+        self.target = target
+
+
+class DeliveryNotCancellableError(ConflictError):
+    def __init__(self):
+        super().__init__("Delivery can no longer be cancelled")
 
 
 def to_delivery(order: dict, delivery: dict) -> Delivery:
@@ -105,6 +125,49 @@ def assign_driver(delivery_id: int, driver_id: int) -> Delivery:
             raise DeliveryNotAssignableError()
         delivery.update(driver_id=driver["id"], driver_name=driver["name"], status="assigned")
         delivery["status_history"].append({"status": "assigned", "at": utc_timestamp()})
+
+    order, delivery = order_repo.update_delivery(delivery_id, change)
+    return to_delivery(order, delivery)
+
+
+def advance_delivery(delivery_id: int, target: str, actor: CustomerRead) -> Delivery:
+    """Pick up (assigned -> picked_up) or complete (picked_up -> delivered) a delivery.
+
+    The order moves ready_for_pickup -> out_for_delivery or out_for_delivery ->
+    delivered in the same atomic write, and both histories gain an entry with the
+    same timestamp. Checks run against current storage inside the transaction,
+    in this order: unknown delivery (404), a driver who is not the delivery's
+    current driver (403, even when the step would also be invalid), then any
+    other step (409 InvalidDeliveryTransitionError). Admins may act on any delivery.
+    """
+    def change(order: dict, delivery: dict) -> None:
+        if actor.role != "admin" and delivery["driver_id"] != actor.id:
+            raise ForbiddenError("Forbidden")
+        next_order_status = DELIVERY_STEPS.get((delivery["status"], target))
+        if next_order_status is None:
+            raise InvalidDeliveryTransitionError(delivery["status"], target)
+        now = utc_timestamp()
+        moved = order_lifecycle.apply_transition(order, next_order_status, "delivery", now=now)
+        order["status"], order["status_history"] = moved["status"], moved["status_history"]
+        delivery["status"] = target
+        delivery["status_history"].append({"status": target, "at": now})
+
+    order, delivery = order_repo.update_delivery(delivery_id, change)
+    return to_delivery(order, delivery)
+
+
+def cancel_delivery(delivery_id: int) -> Delivery:
+    """Cancel a pending or assigned delivery; the order stays ready_for_pickup.
+
+    The driver snapshot is kept for history. A new delivery can then be created
+    for the order. Raises DeliveryRecordNotFoundError (404) or
+    DeliveryNotCancellableError (409) for picked_up, delivered or cancelled deliveries.
+    """
+    def change(_order: dict, delivery: dict) -> None:
+        if delivery["status"] not in CANCELLABLE_DELIVERY_STATUSES:
+            raise DeliveryNotCancellableError()
+        delivery["status"] = "cancelled"
+        delivery["status_history"].append({"status": "cancelled", "at": utc_timestamp()})
 
     order, delivery = order_repo.update_delivery(delivery_id, change)
     return to_delivery(order, delivery)

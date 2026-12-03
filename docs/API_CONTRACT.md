@@ -835,6 +835,7 @@ reads and no writes from repository mutations:
 | Picked up | The containing order is `out_for_delivery`. |
 | Order out for delivery | Exactly one embedded delivery is `picked_up`. |
 | Order delivered | Its highest-ID delivery is `delivered`. |
+| Delivered delivery | The containing order is `delivered` (#153). |
 | Derived summary | Stored records must not contain the public `delivery` key. |
 
 `create_delivery(order_id, check)` validates storage, finds the order, runs the
@@ -968,3 +969,69 @@ creation eligibility, listing and filters, assignment and reassignment, driver
 scoping, the driver-name snapshot in the customer view, the role matrix with
 guard precedence, path/body validation, injected write failures and corrupt
 storage, and the executable Swagger assignment example.
+
+## Delivery progress and cancellation (#153)
+
+The assigned driver or an administrator picks up and completes a delivery;
+administrators cancel one before pickup. Both routes are tagged `Deliveries`,
+return the #150 `Delivery` read model and change the delivery and its order in
+one `order_repo.update_delivery` write, so the two can never disagree on disk.
+
+| Method and path | Role | Body | Success | Specific errors |
+| --- | --- | --- | --- | --- |
+| `POST /deliveries/{delivery_id}/status` | driver (assigned) or admin | `DeliveryStatusUpdate` | 200 `Delivery` | 403 other driver; 404 `Delivery not found`; 409 `Cannot change delivery status from X to Y` |
+| `POST /deliveries/{delivery_id}/cancel` | admin | none | 200 `Delivery` (`cancelled`) | 404 `Delivery not found`; 409 `Delivery can no longer be cancelled` |
+
+`DeliveryStatusUpdate` has exactly one required field, `status`: `picked_up` or
+`delivered`; unknown fields and every other value are rejected with 422.
+
+```json
+{"status":"picked_up"}
+```
+
+| Delivery step | Order step (same write, same timestamp) |
+| --- | --- |
+| `assigned → picked_up` | `ready_for_pickup → out_for_delivery` |
+| `picked_up → delivered` | `out_for_delivery → delivered` |
+| `pending`/`assigned → cancelled` | unchanged (`ready_for_pickup`) |
+
+- **Progress.** Both histories gain one entry; the order transition uses the
+  #140 lifecycle table with actor `delivery`, and only `status` and
+  `status_history` of the order change. `pending → picked_up` (a driver is
+  required first), `assigned → delivered`, repeated steps, and any step on a
+  `delivered` or `cancelled` delivery return 409 and write nothing.
+- **Ownership.** Inside the transaction, a driver whose ID is not the
+  delivery's current `driver_id` (another driver's, a reassigned or an
+  unassigned delivery) gets 403 `Forbidden`. This check precedes the
+  transition check, so a foreign driver never learns the delivery's state
+  through a 409. An unknown delivery ID is still 404 for every driver or admin.
+  Administrators may act on any delivery.
+- **Cancel.** Only `pending` and `assigned` deliveries can be cancelled; the
+  driver snapshot is kept for history. The order stays `ready_for_pickup` with
+  an unchanged history, so `POST /orders/{order_id}/deliveries` can create a new
+  delivery (next global ID) that is then assigned and completed as usual. The
+  customer's `delivery` summary shows the cancelled delivery until then.
+  Drivers cannot cancel, even their own delivery.
+- **Customer view.** `GET /customers/{customer_id}/orders/{order_id}` shows the
+  new order status and the `delivery` summary (`picked_up`, then `delivered`)
+  immediately.
+
+| Code | Condition and response |
+| --- | --- |
+| 401 | Missing/invalid/expired credentials: `{"detail":"Invalid credentials"}`. |
+| 403 | Inactive account or wrong role (customers and restaurant owners on both routes, drivers on cancel), or a driver acting on a delivery not assigned to them: `{"detail":"Forbidden"}`. |
+| 404 | Unknown delivery ID: `{"detail":"Delivery not found"}`; storage unchanged. |
+| 409 | Invalid delivery step or non-cancellable delivery, as listed above; storage unchanged. |
+| 422 | Invalid path ID or status body: validation errors in a `detail` array; storage unchanged. |
+| 500 | Storage read/validation/write failure: plain-text `Internal Server Error`; files unchanged. |
+
+Guards run before validation (`401 → 403 → 422 → 404 → 403 (ownership) → 409 → 500`).
+Storage additionally rejects a `delivered` delivery inside an order that is
+not `delivered` (see the #150 storage table).
+
+Verification: `python -m pytest tests/test_delivery_progress.py -q` covers the
+full pickup and completion path with both histories and the customer view,
+every invalid step, driver ownership and admin override, cancellation with
+re-dispatch and completion, the role matrix with guard precedence, path/body
+validation, injected `os.replace` failures (500, files byte-for-byte
+unchanged), and the executable Swagger status examples.

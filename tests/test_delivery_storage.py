@@ -124,7 +124,8 @@ def test_history_timestamp_order_uses_instants():
 
 INVALID_STORAGE = ["duplicate_ids", "two_active", "pending_wrong_order", "assigned_wrong_order",
                    "picked_up_wrong_order", "out_without_pickup", "out_with_assigned",
-                   "delivered_without_delivery", "delivered_latest_cancelled", "stored_summary",
+                   "delivered_without_delivery", "delivered_latest_cancelled", "delivered_on_ready_order",
+                   "delivered_on_cancelled_order", "stored_summary",
                    "empty_history", "bad_first_history", "bad_last_history", "missing_driver_id",
                    "missing_driver_name", "reversed_history"]
 
@@ -155,6 +156,10 @@ def test_inconsistent_storage_is_500_and_never_written(client, make_account, pla
         records[0] = at_status({**record, "deliveries": []}, "delivered")
     elif fault == "delivered_latest_cancelled":
         records[0] = at_status({**record, "deliveries": [delivery(2, "cancelled"), delivery(1, "delivered")]}, "delivered")
+    elif fault == "delivered_on_ready_order":
+        record["deliveries"] = [delivery(1, "delivered"), delivery(2)]
+    elif fault == "delivered_on_cancelled_order":
+        records[0] = at_status({**record, "deliveries": [delivery(status="delivered")]}, "cancelled")
     elif fault == "stored_summary":
         record["delivery"] = None
     else:

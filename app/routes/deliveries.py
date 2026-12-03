@@ -1,4 +1,4 @@
-"""Delivery dispatch and driver reads (#151); business rules live in delivery_service."""
+"""Delivery dispatch and driver reads (#151), progress and cancellation (#153); rules live in delivery_service."""
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Path, Query
@@ -6,7 +6,7 @@ from fastapi import APIRouter, Body, Depends, Path, Query
 from app.core.api_contract import STORAGE_FAILURE, json_response
 from app.core.auth import require_admin, require_driver, require_driver_or_admin
 from app.schemas.customer import CustomerRead
-from app.schemas.delivery import Delivery, DeliveryStatus, DriverAssignment, DriverRead
+from app.schemas.delivery import Delivery, DeliveryStatus, DeliveryStatusUpdate, DriverAssignment, DriverRead
 from app.schemas.error import ErrorResponse
 from app.services import delivery_service
 
@@ -28,6 +28,14 @@ ASSIGNED_EXAMPLE = {
         {"status": "pending", "at": "2026-12-02T06:10:00Z"},
         {"status": "assigned", "at": "2026-12-02T06:11:00Z"},
     ],
+}
+PICKED_UP_EXAMPLE = {
+    **ASSIGNED_EXAMPLE, "status": "picked_up",
+    "status_history": [*ASSIGNED_EXAMPLE["status_history"], {"status": "picked_up", "at": "2026-12-02T06:20:00Z"}],
+}
+CANCELLED_EXAMPLE = {
+    **ASSIGNED_EXAMPLE, "status": "cancelled",
+    "status_history": [*ASSIGNED_EXAMPLE["status_history"], {"status": "cancelled", "at": "2026-12-02T06:15:00Z"}],
 }
 DRIVER_EXAMPLE = {"id": 4, "name": "Dana Driver", "phone": "250-555-0104"}
 
@@ -179,3 +187,57 @@ def list_drivers():
 )
 def list_my_deliveries(driver: Annotated[CustomerRead, Depends(require_driver)]):
     return delivery_service.list_driver_deliveries(driver.id)
+
+
+@router.post(
+    "/deliveries/{delivery_id}/status", response_model=Delivery,
+    summary="Pick up or complete a delivery",
+    description=(
+        "The assigned driver, or any administrator, moves a delivery from assigned to picked_up or from "
+        "picked_up to delivered. The order moves from ready_for_pickup to out_for_delivery, or from "
+        "out_for_delivery to delivered, in the same atomic order-file update, and both status histories "
+        "gain an entry with the same timestamp. A driver acting on a delivery that is not currently "
+        "assigned to them gets 403, checked before the transition. Skipped, repeated or finished steps "
+        "(pending to picked_up, assigned to delivered, any step on a delivered or cancelled delivery) "
+        "return 409 without writing."
+    ),
+    responses={
+        200: json_response(PICKED_UP_EXAMPLE, "The updated delivery."), 401: UNAUTHORIZED,
+        403: _forbidden("Inactive account, a role other than driver or admin, or a driver who is not "
+                        "assigned to this delivery; storage is unchanged."),
+        404: DELIVERY_NOT_FOUND,
+        409: _error("Cannot change delivery status from assigned to delivered",
+                    "The delivery's current status does not permit the requested step; storage is unchanged."),
+        500: STORAGE_FAILURE,
+    },
+    openapi_extra=VALIDATION,
+)
+def advance_delivery(
+    delivery_id: DeliveryId,
+    payload: Annotated[DeliveryStatusUpdate, Body(openapi_examples={
+        "pickUp": {"summary": "Pick up an assigned delivery", "value": {"status": "picked_up"}},
+        "deliver": {"summary": "Complete a picked-up delivery", "value": {"status": "delivered"}},
+    })],
+    actor: Annotated[CustomerRead, Depends(require_driver_or_admin)],
+):
+    return delivery_service.advance_delivery(delivery_id, payload.status, actor)
+
+
+@router.post(
+    "/deliveries/{delivery_id}/cancel", response_model=Delivery, dependencies=ADMIN,
+    summary="Cancel a delivery before pickup",
+    description=(
+        "Administrators cancel a pending or assigned delivery and append a cancelled history entry. "
+        "The order is not changed: it stays ready_for_pickup, so a new delivery can be created for it. "
+        "Picked-up, delivered and already cancelled deliveries return 409 without writing. No request body."
+    ),
+    responses={
+        200: json_response(CANCELLED_EXAMPLE, "The cancelled delivery."), **ADMIN_ERRORS,
+        404: DELIVERY_NOT_FOUND,
+        409: _error("Delivery can no longer be cancelled",
+                    "The delivery is picked_up, delivered or cancelled; storage is unchanged."),
+    },
+    openapi_extra=VALIDATION,
+)
+def cancel_delivery(delivery_id: DeliveryId):
+    return delivery_service.cancel_delivery(delivery_id)
