@@ -343,6 +343,15 @@ details legend { font-size: var(--step-0); color: var(--muted); font-weight: 600
 #board-list .board-state { color: var(--ink); font-weight: 700; }
 #board-list .actions { margin: var(--space-2) 0 0; }
 
+/* Admin reports (#158) */
+.report { margin-bottom: var(--space-4); max-width: var(--measure); }
+.report table { width: 100%; border-collapse: collapse; }
+.report caption { text-align: left; font-size: var(--step-1); font-weight: 700; margin-bottom: var(--space-1); }
+.report th, .report td { padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--line); text-align: left; }
+.report td { text-align: right; white-space: nowrap; }
+.report thead th:not(:first-child) { text-align: right; }
+.report td.report-empty { text-align: left; white-space: normal; color: var(--muted); }
+
 /* Narrow screens */
 @media (max-width: 40rem) {
   #restaurant-search { grid-template-columns: minmax(0, 1fr); }
