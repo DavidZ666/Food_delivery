@@ -1035,3 +1035,74 @@ every invalid step, driver ownership and admin override, cancellation with
 re-dispatch and completion, the role matrix with guard precedence, path/body
 validation, injected `os.replace` failures (500, files byte-for-byte
 unchanged), and the executable Swagger status examples.
+
+## M3 reports (#157)
+
+All three report operations are read-only `GET` requests that require an active
+`admin` bearer session. Every request recomputes the figures from the stored
+order snapshots in `orders.json` (one read, no cached aggregates, no writes). The
+live menu and restaurant records are never consulted, so later renames, price
+changes and menu-item deletions do not change past figures. Empty data returns
+`200` with `[]` (or zero counts), never `404`.
+
+`GET /reports/revenue-by-restaurant` returns `RestaurantRevenue[]`:
+
+- Only `delivered` orders count; `cancelled` and in-progress orders never do.
+- One row per restaurant with at least one delivered order (`delivered_orders`
+  is the number counted). `revenue` is the sum of the stored order `total`
+  values, summed in cents and returned as a 2-decimal number.
+- Sorted by `revenue` descending; ties by ascending `restaurant_id`.
+- `restaurant_name` is the `restaurant_name` snapshot of that restaurant's
+  newest (highest `order_id`) order of any status that has one, so a later
+  rename shows once a newer order exists; a restaurant with only legacy orders
+  (no snapshot) is labelled `"Restaurant #<restaurant_id>"`.
+
+```json
+[{"restaurant_id":102,"restaurant_name":"McTest","delivered_orders":1,"revenue":12.1},
+ {"restaurant_id":101,"restaurant_name":"Testaurant","delivered_orders":2,"revenue":11.25}]
+```
+
+`GET /reports/top-menu-items?limit=10` returns `MenuItemPopularity[]`:
+
+- Every non-cancelled order counts (any status except `cancelled`).
+- Grouped by `product_id`: `quantity` is the summed item quantity and
+  `order_count` the number of orders containing the item.
+- Sorted by `quantity` descending; ties by ascending `product_id`. The first
+  `limit` rows are returned. `limit` is an integer from 1 to 100 (default 10);
+  `0`, `101`, `abc` or other non-integers return 422.
+- `name` is the item-name snapshot from the newest (highest `order_id`) order
+  of any status containing the item, so a deleted menu item is still reported
+  under the name customers bought it as.
+
+```json
+[{"product_id":1,"name":"Taco","quantity":5,"order_count":2},
+ {"product_id":3,"name":"Bowl","quantity":2,"order_count":1},
+ {"product_id":2,"name":"Soda","quantity":2,"order_count":2}]
+```
+
+`GET /reports/order-status-counts` returns `OrderStatusCount[]`: exactly one
+row per order status in lifecycle order (`placed`, `preparing`,
+`ready_for_pickup`, `out_for_delivery`, `delivered`, `cancelled`), with `count`
+`0` when no order has that status.
+
+```json
+[{"status":"placed","count":1},{"status":"preparing","count":1},
+ {"status":"ready_for_pickup","count":0},{"status":"out_for_delivery","count":0},
+ {"status":"delivered","count":3},{"status":"cancelled","count":1}]
+```
+
+| Code | Condition and response |
+| --- | --- |
+| 200 | Report rows as above; `[]` (or all-zero counts) when nothing qualifies. |
+| 401 | Missing/invalid/expired credentials: `{"detail":"Invalid credentials"}`. |
+| 403 | Inactive account, or customer, restaurant owner or driver: `{"detail":"Forbidden"}`. |
+| 422 | `top-menu-items` only: `limit` outside 1-100 or not an integer; `detail` array. |
+| 500 | Missing, corrupt or invalid `orders.json`: plain-text `Internal Server Error`; nothing is written. |
+
+The admin guard runs before `limit` validation (`401 → 403 → 422 → 500`).
+
+Verification: `python -m pytest tests/test_report_service.py tests/test_reports_api.py -q`
+covers the pure calculations (delivered vs cancelled vs in-progress, revenue and
+quantity ties, renamed restaurants, deleted items, legacy orders, cent-exact
+sums, empty input), the role matrix, `limit` validation, byte-for-byte unchanged
+storage after report requests, storage failures, and the OpenAPI metadata.

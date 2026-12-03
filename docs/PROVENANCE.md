@@ -1,5 +1,27 @@
 # AI Use and Provenance
 
+## M3 report calculations and endpoints (#157)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED; AI tool: Claude Code (Claude Opus 5.5).
+- Artifacts: `app/schemas/report.py`, `app/services/report_service.py`,
+  `app/routes/reports.py`, the router registration in `app/main.py`,
+  `tests/test_report_service.py`, `tests/test_reports_api.py`, and the
+  "M3 reports (#157)" section of `docs/API_CONTRACT.md`.
+- Purpose and influence: add admin-only, read-only revenue-by-restaurant,
+  top-menu-item and order-status-count reports as pure functions over stored
+  order snapshots, with cent-exact revenue sums, documented tie rules
+  (value descending, then ID ascending) and snapshot names from the newest
+  order, so live menu or restaurant changes never alter past figures.
+- Validation: both new test files failed first at collection
+  (`ModuleNotFoundError: No module named 'app.schemas.report'`); after the
+  implementation they passed 36 tests. The full strict Python suite passed
+  1382 tests and Node passed 108 frontend tests. A separate Claude Code review
+  agent reran the suite and approved; its one judgement call (snapshot names
+  from counted orders only) was changed to the issue's literal "newest order"
+  rule. Data-file and diff whitespace checks passed.
+- Reference: [issue #157](https://github.com/DavidZ666/Food_delivery/issues/157).
+
 ## M3 delivery pickup, completion and cancellation (#153)
 
 - Student: Zihan Tao (GitHub `freesialuo`).
