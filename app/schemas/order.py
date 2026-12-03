@@ -1,43 +1,20 @@
 """Order snapshots (#89). An order records checkout as it happened; it is never recalculated."""
-import re
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.cart import PositiveId, Quantity
 from app.schemas.customer import DeliveryAddress
 from app.schemas.restaurant import RequiredText
+from app.schemas.delivery import DeliveryRecord, DeliverySummary
+from app.schemas.timestamps import UtcTimestamp, utc_timestamp
 
 
 # Allowed moves between statuses live in app/services/order_lifecycle.py (#140).
 OrderStatus = Literal["placed", "preparing", "ready_for_pickup", "out_for_delivery", "delivered", "cancelled"]
 TERMINAL_ORDER_STATUSES = frozenset({"delivered", "cancelled"})
 Money = Annotated[float, Field(ge=0, allow_inf_nan=False)]
-_UTC_TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z")
-
-
-def _check_utc_timestamp(value: str) -> str:
-    if not _UTC_TIMESTAMP.fullmatch(value):
-        raise ValueError("created_at must be a UTC ISO 8601 timestamp ending in Z")
-    datetime.fromisoformat(value)  # rejects impossible dates such as month 13
-    return value
-
-
-UtcTimestamp = Annotated[str, AfterValidator(_check_utc_timestamp)]
-
-
-def _instant(value: str) -> datetime:
-    """Parse a stored timestamp for ordering; string order is wrong with fractional seconds."""
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
-
-
-def utc_timestamp(now: datetime | None = None) -> str:
-    """Format an aware time (default: now) as the stored created_at value."""
-    now = datetime.now(timezone.utc) if now is None else now
-    if now.tzinfo is None:
-        raise ValueError("created_at requires a timezone-aware time")
-    return now.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 class OrderItem(BaseModel):
@@ -80,6 +57,7 @@ class Order(BaseModel):
     status: OrderStatus
     created_at: UtcTimestamp
     status_history: list[OrderStatusChange] = Field(default_factory=list)
+    delivery: DeliverySummary | None = Field(default=None, description="Latest delivery summary, derived from stored deliveries; null when absent.")
 
     @model_validator(mode="after")
     def check_items_totals_and_history(self):
@@ -106,7 +84,7 @@ class Order(BaseModel):
             raise ValueError("status_history must start with placed at created_at")
         if last.status != self.status:
             raise ValueError("The last status_history entry must match status")
-        instants = [_instant(change.at) for change in self.status_history]
+        instants = [datetime.fromisoformat(change.at) for change in self.status_history]
         if any(later < earlier for earlier, later in zip(instants, instants[1:])):
             raise ValueError("status_history timestamps must not decrease")
 
@@ -126,3 +104,4 @@ class OrderRecord(Order):
     model_config = ConfigDict(extra="ignore")
 
     cart_consumption: CartConsumption | None = None
+    deliveries: list[DeliveryRecord] = Field(default_factory=list)

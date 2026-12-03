@@ -55,8 +55,8 @@ def stored(path):
 # Schemas
 
 def test_order_keeps_the_snapshot_as_stored():
-    assert Order.model_validate(order()).model_dump() == with_history(order())
-    assert Order.model_validate(with_history(order())).model_dump() == with_history(order())
+    assert Order.model_validate(order()).model_dump() == {**with_history(order()), "delivery": None}
+    assert Order.model_validate(with_history(order())).model_dump() == {**with_history(order()), "delivery": None}
 
 
 def test_totals_are_stored_snapshots_and_must_be_consistent():

@@ -266,7 +266,8 @@ def test_transition_order_persists_and_returns_the_public_order(storage):
     assert isinstance(moved, Order)
     assert moved.status == "preparing"
     assert [change.status for change in moved.status_history] == ["placed", "preparing"]
-    assert stored(storage) == [{**moved.model_dump(), "cart_consumption": receipt}]
+    assert moved.delivery is None
+    assert stored(storage) == [{**moved.model_dump(exclude={"delivery"}), "cart_consumption": receipt}]
 
 
 def test_transition_order_rejects_disallowed_moves_without_writing(storage):

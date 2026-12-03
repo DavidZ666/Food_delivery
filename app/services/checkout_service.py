@@ -5,6 +5,7 @@ from threading import Lock
 from app.repositories import cart_repo, order_repo
 from app.schemas.order import Order, utc_timestamp
 from app.services import cart_service, catalog, customer_service
+from app.services.order_snapshot import to_public_order
 
 
 class EmptyCartError(ValueError):
@@ -56,4 +57,4 @@ def checkout(customer_id: int) -> Order:
             "cart_consumption": {"cart_id": cart["cart_id"],
                                  "generation": cart.get("checkout_generation", 0)},
         })
-    return Order.model_validate(order)
+    return to_public_order(order)
