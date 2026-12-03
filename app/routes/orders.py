@@ -28,7 +28,7 @@ ORDER_ERRORS = {
     summary="Check out the active cart",
     description=(
         "Revalidate every cart item against the current menu, save a placed order "
-        "snapshot at current names and prices with the customer's delivery address, "
+        "snapshot at current names and prices with the restaurant name and customer's delivery address, "
         "and consume the cart in the same atomic write. A failed order write leaves "
         "the cart unchanged. Edits to the same cart wait, then apply to the empty cart."
     ),
@@ -84,7 +84,8 @@ def list_orders(customer_id: ReadCustomerId):
     "/customers/{customer_id}/orders/{order_id}", response_model=Order, dependencies=ACCOUNT_ACCESS,
     summary="Retrieve one order",
     description=(
-        "Return one stored order snapshot. An unknown order, or an order belonging to "
+        "Return one stored order snapshot with its latest delivery summary (null when absent). "
+        "An unknown order, or an order belonging to "
         "another customer, returns 404 Order not found without revealing whether it exists."
     ),
     responses=ORDER_READ_ERRORS,

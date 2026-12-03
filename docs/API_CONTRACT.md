@@ -332,10 +332,14 @@ order (ascending `order_id`).
 
 ## Models and snapshot rules
 
-- `Order`: `order_id`, `customer_id`, `restaurant_id`, `delivery_address`
+- `Order`: `order_id`, `customer_id`, `restaurant_id`, `restaurant_name`, `delivery_address`
   (the customer `DeliveryAddress` at checkout), `items`, `subtotal`, `total`,
-  `status`, `created_at`, `status_history`. New snapshots with unknown fields
+  `status`, `created_at`, `status_history`, `delivery`. New snapshots with unknown fields
   are rejected.
+- `restaurant_name`: the nonblank restaurant name copied at checkout (#147).
+  Orders saved before this field was introduced return `null`; reads never
+  backfill it from the current restaurant. New checkout orders always include
+  the current name. It cannot be changed by later lifecycle updates.
 - `OrderItem`: `product_id`, `name`, `unit_price` (> 0), `quantity` (JSON
   integer >= 1), `line_total`. At least one item; a product appears once.
 - `status`: one of `placed`, `preparing`, `ready_for_pickup`,
@@ -344,6 +348,10 @@ order (ascending `order_id`).
   allowed changes.
 - `status_history`: `OrderStatusChange[]` (`status`, `at`), oldest first. It is
   always present in responses and starts with `placed` at `created_at`.
+- `delivery`: `DeliverySummary` for the embedded delivery with the highest
+  `delivery_id`, or `null` if none exists (#150). It is derived on every public
+  response and never stored in `orders.json`; raw `deliveries` and
+  `cart_consumption` are not exposed in the customer's order response.
 - `created_at`: UTC ISO 8601 with a `Z` suffix, for example
   `2026-11-04T18:30:00Z` (fractional seconds allowed). `utc_timestamp()` formats it.
 - Unlike carts, an order is a historical record: `line_total`, `subtotal` and
@@ -382,7 +390,7 @@ POST `/customers/{customer_id}/checkout` (no body) returns 201 with the saved
    range returns 422 `Cart total is too large`.
 3. The order snapshot (status `placed`, current UTC `created_at`, a
    `status_history` of `placed` at that `created_at`, the customer's
-   current `delivery_address`, stored totals) and its cart-consumption receipt are
+   current `delivery_address`, the restaurant name at checkout, stored totals) and its cart-consumption receipt are
    saved together in one atomic replacement of `orders.json`. That receipt makes
    the cart empty (`restaurant_id: null`, same `cart_id`). Checkout does not write
    `carts.json` or require a rollback.
@@ -770,3 +778,81 @@ ordering, legacy reads, management/customer consistency, invalid transitions,
 roles and validation precedence, storage failures, and executable Swagger request
 examples. `/docs` exposes both progression request examples and the complete
 response/error schemas.
+
+## Historical order snapshots (#147)
+
+| Snapshot (copied at checkout, never changes) | Reference (ID only) |
+| --- | --- |
+| item `name`, `unit_price`, `quantity`, `line_total`; order `subtotal`, `total`, `delivery_address`, `restaurant_name`, `created_at` | `customer_id`, `restaurant_id`, item `product_id` |
+
+IDs retain the original references but reads never recompute snapshot fields
+from the current records. Lifecycle fields (`status`, `status_history`, and
+future deliveries) are intentionally mutable through their business operations.
+
+Menu price changes, menu item deletion, restaurant renaming, customer address
+changes and customer deactivation do not change a saved order's JSON. After
+customer deactivation, an active administrator can still read that customer's
+order. Legacy orders without `restaurant_name` return `null`, with no data rewrite
+or lookup of today's restaurant name. A restaurant missing at checkout returns
+409 `Menu item is unavailable` without consuming the cart or creating an order.
+
+Verification: `python -m pytest tests/test_order_history_integrity.py tests/test_checkout.py -q`.
+Design: [Order snapshots](decisions/m3-orders-and-deliveries.md#order-snapshots).
+
+## Embedded delivery storage and public models (#150)
+
+Delivery states are `pending`, `assigned`, `picked_up`, `delivered`, `cancelled`.
+The active states are `pending`, `assigned`, and `picked_up`. No delivery HTTP
+endpoints are introduced by #150; dispatch and progression services follow in
+#151 and #153.
+
+- `DeliveryRecord` is stored in an order's `deliveries` list: positive
+  `delivery_id`, nullable positive `driver_id`, nullable nonblank `driver_name`
+  (copied at assignment), `status`, and nonempty `status_history`.
+- `DeliveryStatusChange` has `status` and UTC `at` (same format as `created_at`).
+  Unknown fields are rejected in records and history entries. History starts at
+  `pending`, ends at the current status, and timestamps never decrease. Assigned,
+  picked-up, and delivered records require both the driver ID and name snapshot.
+- `Delivery` is the future API read model: `delivery_id`, `order_id`,
+  `restaurant_id`, nullable `restaurant_name`, `delivery_address`, nullable
+  `driver_id` and `driver_name`, `status`, and `status_history`.
+- `DeliverySummary` contains only `delivery_id`, `status`, and nullable
+  `driver_name`. Customer order responses derive it from the highest delivery ID,
+  including a cancelled latest delivery. They do not expose raw delivery history
+  or driver IDs. Orders without `deliveries` remain valid and return
+  `"delivery": null` without rewriting the legacy record.
+
+Storage rejects the following inconsistencies, with plain-text 500 from order
+reads and no writes from repository mutations:
+
+| Rule | Required invariant |
+| --- | --- |
+| Delivery identity | `delivery_id` is unique across all orders. |
+| Active delivery | Each order has at most one active delivery. |
+| Pending/assigned | The containing order is `ready_for_pickup`. |
+| Picked up | The containing order is `out_for_delivery`. |
+| Order out for delivery | Exactly one embedded delivery is `picked_up`. |
+| Order delivered | Its highest-ID delivery is `delivered`. |
+| Derived summary | Stored records must not contain the public `delivery` key. |
+
+`create_delivery(order_id, check)` validates storage, finds the order, runs the
+eligibility callback, and allocates `max(delivery_id across all orders) + 1`
+inside one transaction. It appends an unassigned `pending` record. An unknown
+order raises `OrderRecordNotFoundError` (`Order not found`).
+
+`update_delivery(delivery_id, change)` passes a deep copy of the containing order
+and its embedded delivery to the callback. Both statuses can change in the same
+write. It re-finds the delivery by ID after the callback, so replacing the list
+is supported; removing or changing the target ID is rejected. Checkout snapshot
+fields remain immutable. An unknown ID raises `DeliveryRecordNotFoundError`
+(`Delivery not found`). Both functions return `(order, delivery)` with the
+internal cart receipt removed from the order, while retaining `deliveries` for
+services. Exceptions, inconsistent output, and failed atomic replacement leave
+the original file unchanged. The callbacks must perform only in-memory changes;
+repository transactions cannot roll back unrelated external side effects.
+
+`find_delivery(delivery_id)` returns that pair or `None` without writing. Public
+order conversion is shared by checkout, lifecycle, and order reads through
+`to_public_order`; summaries are not passed back into persistence.
+
+Verification: `python -m pytest tests/test_delivery_storage.py tests/test_order_repo.py tests/test_order_retrieval.py -q`.

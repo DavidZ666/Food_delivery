@@ -97,11 +97,13 @@ def test_checkout_saves_snapshot_and_clears_cart(http, accounts, data_dir):
     response = checkout(http, ada)
     assert response.status_code == 201
     order = response.json()
-    assert order_repo.list_all() == [order]
+    assert order["delivery"] is None
+    assert order_repo.list_all() == [{key: value for key, value in order.items() if key != "delivery"}]
     Order.model_validate(order, strict=True)
     assert {key: order[key] for key in ("order_id", "customer_id", "restaurant_id", "status")} == {
         "order_id": 1, "customer_id": ada["id"], "restaurant_id": 101, "status": "placed"}
     assert order["delivery_address"] == ADDRESS
+    assert order["restaurant_name"] == "Testaurant"
     assert order["items"] == [
         {"product_id": 1, "name": "Taco", "unit_price": 4.5, "quantity": 2, "line_total": 9.0},
         {"product_id": 2, "name": "Mint", "unit_price": 0.1, "quantity": 3, "line_total": 0.3},
@@ -282,7 +284,8 @@ def test_queued_checkout_reloads_customer_after_waiting(http, accounts, data_dir
     else:
         assert response.status_code == 201
         assert response.json()["delivery_address"] == {**ADDRESS, "city": "Vancouver"}
-        assert order_repo.list_all() == [response.json()]
+        assert response.json()["delivery"] is None
+        assert order_repo.list_all() == [{key: value for key, value in response.json().items() if key != "delivery"}]
 
 
 def test_order_and_empty_cart_survive_restart(http, accounts, data_dir):
@@ -306,7 +309,8 @@ with TestClient(app) as client:
         capture_output=True, text=True, encoding="utf-8", timeout=15, check=True,
     )
     orders, cart = json.loads(result.stdout)
-    assert orders == [order]
+    assert order["delivery"] is None
+    assert orders == [{key: value for key, value in order.items() if key != "delivery"}]
     assert cart["items"] == [] and cart["restaurant_id"] is None and cart["total"] == 0
 
 

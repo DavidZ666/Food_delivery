@@ -17,6 +17,43 @@
   and diff whitespace checks passed. No manual browser review is claimed.
 - Reference: [issue #141](https://github.com/DavidZ666/Food_delivery/issues/141).
 
+## M3 restaurant-name snapshots and historical integrity (#147)
+
+- Label: AI-GENERATED; AI tool: OpenAI Codex, requested by the repository user.
+- Artifacts: `app/schemas/order.py`, `app/services/checkout_service.py`, checkout
+  OpenAPI description in `app/routes/orders.py`, `tests/test_order_history_integrity.py`,
+  adjusted checkout/repository/retrieval/lifecycle tests, `docs/API_CONTRACT.md`,
+  and the "Order snapshots" section of `docs/decisions/m3-orders-and-deliveries.md`.
+- Purpose and influence: copy the restaurant name at checkout, keep legacy names
+  null without backfilling, and verify whole-order stability after menu price
+  changes, item deletion, restaurant renaming, address changes and deactivation.
+- Validation: all eight new history tests failed on the unchanged base, detecting
+  the missing snapshot/legacy response/OpenAPI field. After implementation the
+  full strict Python suite passed 1235 tests and Node passed 108 frontend tests
+  in an isolated checkout. Existing missing-restaurant checkout coverage verifies
+  409 with unchanged cart/order storage. Lifecycle tests cover both absent and
+  present name snapshots. Data and diff whitespace checks passed.
+- Reference: [issue #147](https://github.com/DavidZ666/Food_delivery/issues/147).
+
+## M3 embedded delivery model and atomic storage (#150)
+
+- Label: AI-GENERATED; AI tool: OpenAI Codex, requested by the repository user.
+- Artifacts: shared timestamp and delivery schemas, the order schema and repository,
+  shared public-order conversion and its checkout/lifecycle/read callers,
+  `tests/test_delivery_storage.py`, adjusted order and checkout assertions,
+  API metadata, API contract and the embedded-delivery decision record.
+- Purpose and influence: embed deliveries in orders, validate cross-record
+  consistency, allocate delivery IDs and change both states in one transaction,
+  and derive a public summary without persisting it. No delivery endpoints or UI
+  are introduced. Existing timestamp imports remain valid.
+- Validation: 57 new delivery-storage tests; the full strict Python suite passed
+  1281 tests and Node passed 108 frontend tests in an isolated checkout. Tests
+  cover malformed storage returning 500 without writes, schema rules, old orders,
+  latest-ID summaries, list replacement callbacks, unchanged snapshots, concurrent
+  ID allocation and active-delivery contention, callback exceptions and injected
+  atomic-replacement failures. Data-file and diff whitespace checks passed.
+- Reference: [issue #150](https://github.com/DavidZ666/Food_delivery/issues/150).
+
 ## M3 order lifecycle and atomic order updates (#140)
 
 - Student: Spencer Stephen (GitHub `SpencerS04`).

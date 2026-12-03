@@ -51,3 +51,58 @@ As with every JSON write, this relies on one application process
 
 [Lifecycle tests](../../tests/test_order_lifecycle.py) ·
 [Checkout tests](../../tests/test_checkout.py)
+
+## Order snapshots
+
+Checkout copies display and financial facts into the order. Subsequent reads
+return those saved values, without joining the current menu, restaurant or
+customer profile. Renaming a restaurant, changing a price, deleting an item,
+changing an address or deactivating a customer must not rewrite order history.
+
+| Snapshot (copied at checkout, never changes) | Reference (ID only) |
+| --- | --- |
+| item `name`, `unit_price`, `quantity`, `line_total`; order `subtotal`, `total`, `delivery_address`, `restaurant_name`, `created_at` | `customer_id`, `restaurant_id`, item `product_id` |
+
+Reference IDs also remain immutable; they identify the original records but do
+not make historical display values follow changes to those records. Lifecycle
+fields (`status`, `status_history`, and future deliveries) change by design.
+
+New orders store the restaurant name read during checkout. If the restaurant is
+missing, checkout raises the existing unavailable-item error (409) and leaves the
+cart and orders unchanged. `restaurant_name` is already in `SNAPSHOT_FIELDS`, so
+the atomic update primitive rejects changes to it.
+
+Older orders without a restaurant-name snapshot remain readable and return
+`restaurant_name: null`. The current name is not a reliable historical value, so
+we neither backfill the file nor substitute a current name in API responses.
+After account deactivation an administrator can still retrieve the order, even
+though the deactivated customer cannot authenticate to read it.
+
+[History integrity tests](../../tests/test_order_history_integrity.py) compare the
+entire API response before and after each of the five live-record changes and
+also verify that the order file is unchanged.
+
+## Deliveries are part of the order
+
+Delivery records live inside each order's `deliveries` array in `orders.json`.
+A single `update_json` transaction can update both the order and its delivery,
+so a write failure cannot leave one status advanced and the other unchanged.
+The storage validator checks global delivery-ID uniqueness, active-delivery
+limits, and the order/delivery state combinations before any replacement.
+
+The trade-offs are a growing orders file and a scan across orders for delivery
+lookup and ID allocation. Both are acceptable at course scale. The existing
+single-process storage lock serializes ID allocation and competing updates;
+multiple application processes remain unsupported.
+
+Raw records are for repository/service use. The public `Order.delivery` is a
+summary derived from the highest delivery ID, never persisted. Legacy records
+without a deliveries list still load. Shared conversion lives in
+`app/services/order_snapshot.py`, exported through `order_service`, so checkout
+and lifecycle updates use the same response shape without importing each other.
+Future delivery services must change both statuses through `update_delivery`;
+advancing an order alone into an inconsistent state is rejected.
+
+Shared UTC types and formatting live in `app/schemas/timestamps.py` and remain
+importable from `app/schemas/order.py`. Delivery schemas therefore do not import
+order schemas, avoiding a circular dependency.

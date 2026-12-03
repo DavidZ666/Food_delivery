@@ -4,6 +4,7 @@ from typing import Literal
 from app.core.errors import ConflictError
 from app.repositories import order_repo
 from app.schemas.order import Order, utc_timestamp
+from app.services.order_snapshot import to_public_order
 
 
 Actor = Literal["customer", "management", "delivery"]
@@ -49,4 +50,4 @@ def apply_transition(record: dict, target: str, actor: Actor, *, now: str | None
 def transition_order(order_id: int, target: str, actor: Actor) -> Order:
     """Move a stored order to target, checking the current status inside the storage transaction."""
     updated = order_repo.update_order(order_id, lambda record: apply_transition(record, target, actor))
-    return Order.model_validate(updated)
+    return to_public_order(updated)
