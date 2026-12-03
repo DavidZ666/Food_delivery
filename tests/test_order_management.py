@@ -5,9 +5,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.repositories import json_store
+from app.repositories import json_store, order_repo
 from app.schemas.order import Order
 from app.services.order_lifecycle import transition_order
+from tests.test_delivery_storage import assign, complete, pickup, require_ready
 
 
 OPERATIONS = [
@@ -65,6 +66,20 @@ def test_legacy_reads_normalize_history_and_hide_metadata(client, place_order, d
     assert path.read_bytes() == before
 
 
+def test_progressing_a_legacy_order_with_metadata_returns_the_public_order(client, place_order, data_dir):
+    order = place_order()
+    path = data_dir / "orders.json"
+    records = json.loads(path.read_text(encoding="utf-8"))
+    records[0]["metadata"] = {"source": "legacy"}
+    path.write_text(json.dumps(records), encoding="utf-8")
+
+    response = client.post(f"/orders/{order['order_id']}/status", json={"status": "preparing"})
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "preparing"
+    assert "metadata" not in response.json()
+
+
 @pytest.mark.parametrize("role", ["restaurant_owner", "admin"])
 def test_management_progression_is_visible_to_customer(client, make_account, place_order, role):
     customer = make_account("customer")
@@ -104,8 +119,10 @@ def test_invalid_transitions_return_409_without_writing(client, place_order, dat
         transition_order(order_id, "preparing", "management")
         if current == "delivered":
             transition_order(order_id, "ready_for_pickup", "management")
-            transition_order(order_id, "out_for_delivery", "delivery")
-            transition_order(order_id, "delivered", "delivery")
+            # #150 storage requires delivered orders to move with their delivery record.
+            _, created = order_repo.create_delivery(order_id, require_ready)
+            for change in (assign, pickup, complete):
+                order_repo.update_delivery(created["delivery_id"], change)
     path = data_dir / "orders.json"
     before = path.read_bytes()
 
