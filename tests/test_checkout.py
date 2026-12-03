@@ -133,9 +133,16 @@ def test_delivery_address_is_a_snapshot(http, accounts):
 
 # Revalidation and rejected checkouts
 
-@pytest.mark.parametrize("change", ["unavailable", "blank_name", "removed", "restaurant_deleted"])
+@pytest.mark.parametrize("change", ["unavailable", "blank_name", "removed", "restaurant_deleted",
+                                    "restaurant_empty_name", "restaurant_blank_name"])
 def test_items_no_longer_orderable_are_409_without_changes(http, accounts, data_dir, change):
-    if change == "unavailable":
+    if change in {"restaurant_empty_name", "restaurant_blank_name"}:
+        # A hand-edited name the API would never write cannot become the order's snapshot (#147).
+        restaurants = json.loads((data_dir / "restaurants.json").read_text(encoding="utf-8"))
+        name = "" if change == "restaurant_empty_name" else "  "
+        (data_dir / "restaurants.json").write_text(
+            json.dumps([{**r, "name": name} if r["id"] == 101 else r for r in restaurants]), encoding="utf-8")
+    elif change == "unavailable":
         set_product(data_dir, 2, is_available=False)
     elif change == "blank_name":
         set_product(data_dir, 2, name=" ")
