@@ -1,5 +1,24 @@
 # AI Use and Provenance
 
+## M3 delivery dispatch endpoints (#151)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED; AI tool: Claude Code (Claude Opus 5.5).
+- Artifacts: `app/routes/deliveries.py`, `app/services/delivery_service.py`,
+  `DriverAssignment` and `DriverRead` in `app/schemas/delivery.py`, router
+  registration in `app/main.py`, `tests/test_delivery_dispatch.py`, and the
+  "Delivery dispatch API (#151)" section of `docs/API_CONTRACT.md`.
+- Purpose and influence: add admin delivery creation, listing, driver listing
+  and driver assignment, and driver reads of their own deliveries, on top of
+  the embedded delivery storage from #150. Eligibility and assignability checks
+  run inside the order-file transaction; the driver name is a snapshot.
+- Validation: the new test file first failed at collection (missing
+  `DriverRead`), then with schemas only `69 failed`; after implementation
+  `69 passed`. The full strict Python suite passed 1415 tests and Node passed
+  108 frontend tests. `git diff --check` and `git diff --exit-code -- data/`
+  were clean.
+- Reference: [issue #151](https://github.com/DavidZ666/Food_delivery/issues/151).
+
 ## M3 order cancellation endpoints (#144)
 
 - Student: Zihan Tao (GitHub `freesialuo`).
