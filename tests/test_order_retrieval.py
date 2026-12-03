@@ -82,6 +82,7 @@ def test_customer_reads_one_order(http, placed, people):
     ada, order = people["ada"], placed["ada"][0]
     response = http.get(orders_path(ada, order["order_id"]), headers=bearer(ada))
     assert response.status_code == 200 and response.json() == order
+    assert response.json()["restaurant_name"] == "Testaurant"
     assert response.json() == {**order_repo.get_by_id(order["order_id"]), "delivery": None}
 
 

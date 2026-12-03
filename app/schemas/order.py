@@ -50,6 +50,10 @@ class Order(BaseModel):
     order_id: PositiveId
     customer_id: PositiveId
     restaurant_id: PositiveId
+    restaurant_name: RequiredText | None = Field(
+        default=None,
+        description="Restaurant name copied at checkout; null for legacy orders without this snapshot.",
+    )
     delivery_address: DeliveryAddress
     items: Annotated[list[OrderItem], Field(min_length=1)]
     subtotal: Money

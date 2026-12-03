@@ -2,7 +2,7 @@
 from math import isfinite
 from threading import Lock
 
-from app.repositories import cart_repo, order_repo
+from app.repositories import cart_repo, order_repo, restaurant_repo
 from app.schemas.order import Order, utc_timestamp
 from app.services import cart_service, catalog, customer_service
 from app.services.order_snapshot import to_public_order
@@ -43,6 +43,9 @@ def checkout(customer_id: int) -> Order:
             raise cart_service.CartNotFoundError("Cart not found")
         if not cart["items"]:
             raise EmptyCartError("Cart is empty")
+        restaurant = restaurant_repo.get_by_id(cart["restaurant_id"])
+        if restaurant is None:
+            raise catalog.MenuItemUnavailableError("Menu item is unavailable")
         items = [_current_item(cart["restaurant_id"], line) for line in cart["items"]]
         subtotal = round(sum(item["line_total"] for item in items), 2)
         if not isfinite(subtotal):
@@ -50,6 +53,7 @@ def checkout(customer_id: int) -> Order:
         created_at = utc_timestamp()
         order = order_repo.create({
             "customer_id": customer_id, "restaurant_id": cart["restaurant_id"],
+            "restaurant_name": restaurant["name"],
             "delivery_address": customer.delivery_address.model_dump(),
             "items": items, "subtotal": subtotal, "total": subtotal,
             "status": "placed", "created_at": created_at,

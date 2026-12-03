@@ -257,17 +257,22 @@ def test_full_lifecycle_produces_a_valid_history():
 
 # transition_order
 
-def test_transition_order_persists_and_returns_the_public_order(storage):
+@pytest.mark.parametrize("name_snapshot", [{}, {"restaurant_name": "Testaurant"}])
+def test_transition_order_persists_and_returns_the_public_order(storage, name_snapshot):
     receipt = {"cart_id": 3, "generation": 0}
-    seed(storage, {**order(), "cart_consumption": receipt})
+    seed(storage, {**order(), **name_snapshot, "cart_consumption": receipt})
 
     moved = transition_order(1, "preparing", "management")
 
     assert isinstance(moved, Order)
     assert moved.status == "preparing"
     assert [change.status for change in moved.status_history] == ["placed", "preparing"]
+    assert moved.restaurant_name == name_snapshot.get("restaurant_name")
     assert moved.delivery is None
-    assert stored(storage) == [{**moved.model_dump(exclude={"delivery"}), "cart_consumption": receipt}]
+    # Legacy storage stays absent; only the public model supplies null (#147).
+    # The delivery summary is derived and never stored (#150).
+    expected = {**moved.model_dump(exclude={"restaurant_name", "delivery"}), **name_snapshot, "cart_consumption": receipt}
+    assert stored(storage) == [expected]
 
 
 def test_transition_order_rejects_disallowed_moves_without_writing(storage):

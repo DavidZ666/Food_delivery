@@ -327,10 +327,14 @@ order (ascending `order_id`).
 
 ## Models and snapshot rules
 
-- `Order`: `order_id`, `customer_id`, `restaurant_id`, `delivery_address`
+- `Order`: `order_id`, `customer_id`, `restaurant_id`, `restaurant_name`, `delivery_address`
   (the customer `DeliveryAddress` at checkout), `items`, `subtotal`, `total`,
   `status`, `created_at`, `status_history`, `delivery`. New snapshots with unknown fields
   are rejected.
+- `restaurant_name`: the nonblank restaurant name copied at checkout (#147).
+  Orders saved before this field was introduced return `null`; reads never
+  backfill it from the current restaurant. New checkout orders always include
+  the current name. It cannot be changed by later lifecycle updates.
 - `OrderItem`: `product_id`, `name`, `unit_price` (> 0), `quantity` (JSON
   integer >= 1), `line_total`. At least one item; a product appears once.
 - `status`: one of `placed`, `preparing`, `ready_for_pickup`,
@@ -381,7 +385,7 @@ POST `/customers/{customer_id}/checkout` (no body) returns 201 with the saved
    range returns 422 `Cart total is too large`.
 3. The order snapshot (status `placed`, current UTC `created_at`, a
    `status_history` of `placed` at that `created_at`, the customer's
-   current `delivery_address`, stored totals) and its cart-consumption receipt are
+   current `delivery_address`, the restaurant name at checkout, stored totals) and its cart-consumption receipt are
    saved together in one atomic replacement of `orders.json`. That receipt makes
    the cart empty (`restaurant_id: null`, same `cart_id`). Checkout does not write
    `carts.json` or require a rollback.
@@ -711,6 +715,26 @@ Verification: `python -m pytest tests/test_cart_edit.py -q` covers all three
 operations, invalid quantities and IDs, missing carts and items, 401, deactivated
 and cross-customer 403, malformed storage, concurrent updates, restart
 persistence and OpenAPI.
+
+## Historical order snapshots (#147)
+
+| Snapshot (copied at checkout, never changes) | Reference (ID only) |
+| --- | --- |
+| item `name`, `unit_price`, `quantity`, `line_total`; order `subtotal`, `total`, `delivery_address`, `restaurant_name`, `created_at` | `customer_id`, `restaurant_id`, item `product_id` |
+
+IDs retain the original references but reads never recompute snapshot fields
+from the current records. Lifecycle fields (`status`, `status_history`, and
+future deliveries) are intentionally mutable through their business operations.
+
+Menu price changes, menu item deletion, restaurant renaming, customer address
+changes and customer deactivation do not change a saved order's JSON. After
+customer deactivation, an active administrator can still read that customer's
+order. Legacy orders without `restaurant_name` return `null`, with no data rewrite
+or lookup of today's restaurant name. A restaurant missing at checkout returns
+409 `Menu item is unavailable` without consuming the cart or creating an order.
+
+Verification: `python -m pytest tests/test_order_history_integrity.py tests/test_checkout.py -q`.
+Design: [Order snapshots](decisions/m3-orders-and-deliveries.md#order-snapshots).
 
 ## Embedded delivery storage and public models (#150)
 

@@ -1,5 +1,23 @@
 # AI Use and Provenance
 
+## M3 restaurant-name snapshots and historical integrity (#147)
+
+- Label: AI-GENERATED; AI tool: OpenAI Codex, requested by the repository user.
+- Artifacts: `app/schemas/order.py`, `app/services/checkout_service.py`, checkout
+  OpenAPI description in `app/routes/orders.py`, `tests/test_order_history_integrity.py`,
+  adjusted checkout/repository/retrieval/lifecycle tests, `docs/API_CONTRACT.md`,
+  and the "Order snapshots" section of `docs/decisions/m3-orders-and-deliveries.md`.
+- Purpose and influence: copy the restaurant name at checkout, keep legacy names
+  null without backfilling, and verify whole-order stability after menu price
+  changes, item deletion, restaurant renaming, address changes and deactivation.
+- Validation: all eight new history tests failed on the unchanged base, detecting
+  the missing snapshot/legacy response/OpenAPI field. After implementation the
+  full strict Python suite passed 1235 tests and Node passed 108 frontend tests
+  in an isolated checkout. Existing missing-restaurant checkout coverage verifies
+  409 with unchanged cart/order storage. Lifecycle tests cover both absent and
+  present name snapshots. Data and diff whitespace checks passed.
+- Reference: [issue #147](https://github.com/DavidZ666/Food_delivery/issues/147).
+
 ## M3 embedded delivery model and atomic storage (#150)
 
 - Label: AI-GENERATED; AI tool: OpenAI Codex, requested by the repository user.
