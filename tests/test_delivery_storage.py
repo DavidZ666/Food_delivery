@@ -307,6 +307,34 @@ def test_invalid_callback_result_never_writes(store, fault):
     assert store.read_bytes() == before
 
 
+def cancel(record, current):
+    current["status"] = "cancelled"
+    current["status_history"].append({"status": "cancelled", "at": utc_timestamp()})
+
+
+@pytest.mark.parametrize("drop", ["update_delivery", "update_order", "renumber"])
+def test_stored_deliveries_cannot_be_removed_so_ids_are_never_reused(store, drop):
+    seed(store, ready())
+    _, first = order_repo.create_delivery(1, require_ready)
+    order_repo.update_delivery(first["delivery_id"], cancel)
+    _, second = order_repo.create_delivery(1, require_ready)
+    before = store.read_bytes()
+    with pytest.raises(ValueError):
+        if drop == "update_delivery":
+            def keep_only_current(record, current):
+                record["deliveries"] = [current]
+            order_repo.update_delivery(second["delivery_id"], keep_only_current)
+        elif drop == "update_order":
+            order_repo.update_order(1, lambda record: {**record, "deliveries": []})
+        else:
+            def renumber(record):
+                record["deliveries"][0]["delivery_id"] = 99
+                return record
+            order_repo.update_order(1, renumber)
+    assert store.read_bytes() == before
+    assert [d["delivery_id"] for d in order_repo.get_by_id(1)["deliveries"]] == [1, 2]
+
+
 @pytest.mark.parametrize("operation", ["create", "update"])
 def test_failed_replace_keeps_order_file_and_removes_temporary_file(store, monkeypatch, operation):
     seed(store, ready())

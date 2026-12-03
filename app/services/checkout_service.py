@@ -44,7 +44,8 @@ def checkout(customer_id: int) -> Order:
         if not cart["items"]:
             raise EmptyCartError("Cart is empty")
         restaurant = restaurant_repo.get_by_id(cart["restaurant_id"])
-        if restaurant is None:
+        # A blank stored name (only possible by hand-editing) cannot become the order's snapshot.
+        if restaurant is None or not restaurant["name"].strip():
             raise catalog.MenuItemUnavailableError("Menu item is unavailable")
         items = [_current_item(cart["restaurant_id"], line) for line in cart["items"]]
         subtotal = round(sum(item["line_total"] for item in items), 2)

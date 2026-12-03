@@ -65,6 +65,13 @@ def _check_snapshot(old: dict, new: dict) -> None:
         raise ValueError("Order snapshot fields are immutable")
 
 
+def _check_delivery_history(old: dict, new: dict) -> None:
+    """Deliveries are append-only; a dropped or renumbered ID could be allocated again."""
+    kept = {delivery["delivery_id"] for delivery in new.get("deliveries", [])}
+    if any(delivery["delivery_id"] not in kept for delivery in old.get("deliveries", [])):
+        raise ValueError("Stored deliveries cannot be removed or renumbered")
+
+
 def _records() -> list[dict]:
     records = read_json_array(_path())
     _validate_records(records)
@@ -138,6 +145,7 @@ def update_order(order_id: int, change: Callable[[dict], dict]) -> dict:
         _check_snapshot(old, new)
         updated = [*records[:index], new, *records[index + 1:]]
         _validate_records(updated)
+        _check_delivery_history(old, new)
         return updated, _public(new)
 
     return update_json(_path(), replace)
@@ -185,6 +193,7 @@ def update_delivery(delivery_id: int, change: Callable[[dict, dict], None]) -> t
         _check_snapshot(old, new)
         updated = [*records[:index], new, *records[index + 1:]]
         _validate_records(updated)
+        _check_delivery_history(old, new)
         return updated, (_public(new), delivery)
 
     return update_json(_path(), replace)

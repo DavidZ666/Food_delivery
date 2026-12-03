@@ -793,8 +793,10 @@ Menu price changes, menu item deletion, restaurant renaming, customer address
 changes and customer deactivation do not change a saved order's JSON. After
 customer deactivation, an active administrator can still read that customer's
 order. Legacy orders without `restaurant_name` return `null`, with no data rewrite
-or lookup of today's restaurant name. A restaurant missing at checkout returns
-409 `Menu item is unavailable` without consuming the cart or creating an order.
+or lookup of today's restaurant name. A restaurant missing at checkout, or one
+whose stored name is blank (possible only by hand-editing `restaurants.json`),
+returns 409 `Menu item is unavailable` without consuming the cart or creating an
+order.
 
 Verification: `python -m pytest tests/test_order_history_integrity.py tests/test_checkout.py -q`.
 Design: [Order snapshots](decisions/m3-orders-and-deliveries.md#order-snapshots).
@@ -843,8 +845,10 @@ order raises `OrderRecordNotFoundError` (`Order not found`).
 `update_delivery(delivery_id, change)` passes a deep copy of the containing order
 and its embedded delivery to the callback. Both statuses can change in the same
 write. It re-finds the delivery by ID after the callback, so replacing the list
-is supported; removing or changing the target ID is rejected. Checkout snapshot
-fields remain immutable. An unknown ID raises `DeliveryRecordNotFoundError`
+is supported; removing or changing the target ID is rejected. Deliveries are
+append-only: `update_delivery` and `update_order` reject any result that drops or
+renumbers a stored delivery, so `create_delivery` never reallocates an ID.
+Checkout snapshot fields remain immutable. An unknown ID raises `DeliveryRecordNotFoundError`
 (`Delivery not found`). Both functions return `(order, delivery)` with the
 internal cart receipt removed from the order, while retaining `deliveries` for
 services. Exceptions, inconsistent output, and failed atomic replacement leave

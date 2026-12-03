@@ -1,7 +1,37 @@
 # AI Use and Provenance
 
+## M3 delivery-history guard and post-merge review fixes (#146, #149)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED; AI tool: Claude Code (Claude Opus 5.5).
+- Artifacts: `_check_delivery_history` in `app/repositories/order_repo.py`, the
+  blank restaurant-name check in `app/services/checkout_service.py`, the new
+  cases in `tests/test_delivery_storage.py` and `tests/test_checkout.py`, the
+  matching paragraphs of `docs/API_CONTRACT.md` and
+  `docs/decisions/m3-orders-and-deliveries.md`, and the `Student` lines added to
+  the #141, #147 and #150 entries. Also the conflict-resolution merges used to
+  land PRs #179 and #178 after #180, and the `tests/test_order_management.py`
+  change in commit `35ab03c`.
+- Purpose and influence: act on AI review findings for PRs #178-#180. Stored
+  deliveries can no longer be dropped or renumbered, so delivery IDs are never
+  reallocated; a hand-edited blank restaurant name returns 409 at checkout
+  instead of a 500; documentation now matches the code.
+- Validation: the five new test cases failed on `main` before the fix
+  (`5 failed, 4 passed` for `-k "cannot_be_removed or no_longer_orderable"`).
+  After the fix the full strict Python suite passed 1346 tests and Node passed
+  108 frontend tests. A separate Claude Code review agent reran the suite,
+  reverse-applied only the `app/` changes and saw exactly those five cases fail.
+  Data-file and diff whitespace checks passed. The merge resolutions for #179
+  and #178 passed 1292 and 1341 tests before signing, and both PRs passed CI.
+- Reference: [issue #146](https://github.com/DavidZ666/Food_delivery/issues/146),
+  [issue #149](https://github.com/DavidZ666/Food_delivery/issues/149),
+  [PR #178](https://github.com/DavidZ666/Food_delivery/pull/178),
+  [PR #179](https://github.com/DavidZ666/Food_delivery/pull/179),
+  [PR #180](https://github.com/DavidZ666/Food_delivery/pull/180).
+
 ## M3 management order API (#141)
 
+- Student: Yihang Zhao (GitHub `DavidZ666`).
 - Label: AI-GENERATED; AI tool: OpenAI Codex, requested by the repository user.
 - Artifacts: `app/schemas/order.py`, `app/services/order_service.py`,
   `app/routes/order_management.py`, `app/main.py`, `tests/test_order_management.py`,
@@ -19,6 +49,7 @@
 
 ## M3 restaurant-name snapshots and historical integrity (#147)
 
+- Student: Yihang Zhao (GitHub `DavidZ666`).
 - Label: AI-GENERATED; AI tool: OpenAI Codex, requested by the repository user.
 - Artifacts: `app/schemas/order.py`, `app/services/checkout_service.py`, checkout
   OpenAPI description in `app/routes/orders.py`, `tests/test_order_history_integrity.py`,
@@ -37,6 +68,7 @@
 
 ## M3 embedded delivery model and atomic storage (#150)
 
+- Student: Yihang Zhao (GitHub `DavidZ666`).
 - Label: AI-GENERATED; AI tool: OpenAI Codex, requested by the repository user.
 - Artifacts: shared timestamp and delivery schemas, the order schema and repository,
   shared public-order conversion and its checkout/lifecycle/read callers,

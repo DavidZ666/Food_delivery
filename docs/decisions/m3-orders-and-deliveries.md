@@ -68,8 +68,9 @@ not make historical display values follow changes to those records. Lifecycle
 fields (`status`, `status_history`, and future deliveries) change by design.
 
 New orders store the restaurant name read during checkout. If the restaurant is
-missing, checkout raises the existing unavailable-item error (409) and leaves the
-cart and orders unchanged. `restaurant_name` is already in `SNAPSHOT_FIELDS`, so
+missing, or its stored name is blank, checkout raises the existing
+unavailable-item error (409) and leaves the cart and orders unchanged, as it
+does for a blank menu-item name. `restaurant_name` is already in `SNAPSHOT_FIELDS`, so
 the atomic update primitive rejects changes to it.
 
 Older orders without a restaurant-name snapshot remain readable and return
@@ -98,10 +99,16 @@ multiple application processes remain unsupported.
 Raw records are for repository/service use. The public `Order.delivery` is a
 summary derived from the highest delivery ID, never persisted. Legacy records
 without a deliveries list still load. Shared conversion lives in
-`app/services/order_snapshot.py`, exported through `order_service`, so checkout
-and lifecycle updates use the same response shape without importing each other.
-Future delivery services must change both statuses through `update_delivery`;
-advancing an order alone into an inconsistent state is rejected.
+`app/services/order_snapshot.py`; checkout, lifecycle updates and order reads
+import it from there, so they return the same response shape without importing
+each other. Future delivery services must change both statuses through
+`update_delivery`; advancing an order alone into an inconsistent state is
+rejected.
+
+Delivery history is append-only. IDs are allocated as the highest stored ID plus
+one, so `update_delivery` and `update_order` reject a result that drops or
+renumbers any stored delivery; otherwise a later `create_delivery` could hand out
+an ID that already appeared in a response or log.
 
 Shared UTC types and formatting live in `app/schemas/timestamps.py` and remain
 importable from `app/schemas/order.py`. Delivery schemas therefore do not import
