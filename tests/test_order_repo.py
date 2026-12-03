@@ -55,7 +55,7 @@ def stored(path):
 # Schemas
 
 def test_order_keeps_the_snapshot_as_stored():
-    expected = {**with_history(order()), "restaurant_name": None}
+    expected = {**with_history(order()), "restaurant_name": None, "delivery": None}
     assert Order.model_validate(order()).model_dump() == expected
     assert Order.model_validate(with_history(order())).model_dump() == expected
 

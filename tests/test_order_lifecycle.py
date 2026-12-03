@@ -268,8 +268,10 @@ def test_transition_order_persists_and_returns_the_public_order(storage, name_sn
     assert moved.status == "preparing"
     assert [change.status for change in moved.status_history] == ["placed", "preparing"]
     assert moved.restaurant_name == name_snapshot.get("restaurant_name")
+    assert moved.delivery is None
     # Legacy storage stays absent; only the public model supplies null (#147).
-    expected = {**moved.model_dump(exclude={"restaurant_name"}), **name_snapshot, "cart_consumption": receipt}
+    # The delivery summary is derived and never stored (#150).
+    expected = {**moved.model_dump(exclude={"restaurant_name", "delivery"}), **name_snapshot, "cart_consumption": receipt}
     assert stored(storage) == [expected]
 
 

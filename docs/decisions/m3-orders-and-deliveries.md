@@ -81,3 +81,28 @@ though the deactivated customer cannot authenticate to read it.
 [History integrity tests](../../tests/test_order_history_integrity.py) compare the
 entire API response before and after each of the five live-record changes and
 also verify that the order file is unchanged.
+
+## Deliveries are part of the order
+
+Delivery records live inside each order's `deliveries` array in `orders.json`.
+A single `update_json` transaction can update both the order and its delivery,
+so a write failure cannot leave one status advanced and the other unchanged.
+The storage validator checks global delivery-ID uniqueness, active-delivery
+limits, and the order/delivery state combinations before any replacement.
+
+The trade-offs are a growing orders file and a scan across orders for delivery
+lookup and ID allocation. Both are acceptable at course scale. The existing
+single-process storage lock serializes ID allocation and competing updates;
+multiple application processes remain unsupported.
+
+Raw records are for repository/service use. The public `Order.delivery` is a
+summary derived from the highest delivery ID, never persisted. Legacy records
+without a deliveries list still load. Shared conversion lives in
+`app/services/order_snapshot.py`, exported through `order_service`, so checkout
+and lifecycle updates use the same response shape without importing each other.
+Future delivery services must change both statuses through `update_delivery`;
+advancing an order alone into an inconsistent state is rejected.
+
+Shared UTC types and formatting live in `app/schemas/timestamps.py` and remain
+importable from `app/schemas/order.py`. Delivery schemas therefore do not import
+order schemas, avoiding a circular dependency.

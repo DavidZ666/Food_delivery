@@ -83,7 +83,7 @@ def test_customer_reads_one_order(http, placed, people):
     response = http.get(orders_path(ada, order["order_id"]), headers=bearer(ada))
     assert response.status_code == 200 and response.json() == order
     assert response.json()["restaurant_name"] == "Testaurant"
-    assert response.json() == order_repo.get_by_id(order["order_id"])
+    assert response.json() == {**order_repo.get_by_id(order["order_id"]), "delivery": None}
 
 
 @pytest.mark.parametrize("order_id", ["other", 999])
@@ -162,7 +162,7 @@ def test_menu_changes_and_deletion_leave_orders_unchanged(http, placed, people, 
     product_repo.update_by_id(101, 1, {"price": 99.99, "name": "Renamed taco", "is_available": False})
     product_repo.delete_by_id(101, 2)
     response = http.get(orders_path(ada), headers=bearer(ada))
-    assert response.status_code == 200 and response.json() == placed["ada"] == stored
+    assert response.status_code == 200 and response.json() == placed["ada"] == [{**record, "delivery": None} for record in stored]
     for order in placed["ada"]:
         assert http.get(orders_path(ada, order["order_id"]), headers=bearer(ada)).json() == order
 
