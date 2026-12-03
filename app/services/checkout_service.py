@@ -2,13 +2,14 @@
 from math import isfinite
 from threading import Lock
 
+from app.core.errors import ConflictError
 from app.repositories import cart_repo, order_repo, restaurant_repo
 from app.schemas.order import Order, utc_timestamp
 from app.services import cart_service, catalog, customer_service
 from app.services.order_snapshot import to_public_order
 
 
-class EmptyCartError(ValueError):
+class EmptyCartError(ConflictError):
     pass
 
 

@@ -4,6 +4,7 @@ from threading import Lock, RLock
 from pydantic import TypeAdapter
 
 from app.core.config import get_data_dir
+from app.core.errors import ConflictError, UnprocessableError
 from app.repositories import order_repo
 from app.repositories.json_store import read_json_array, storage_lock, update_json
 from app.schemas.cart import CartRead, CartRecord
@@ -120,11 +121,11 @@ def update_by_id(cart_id: int, changes: dict) -> dict:
         return update_json(_path(), apply)
 
 
-class RestaurantConflictError(ValueError):
+class RestaurantConflictError(ConflictError):
     pass
 
 
-class CartTotalError(ValueError):
+class CartTotalError(UnprocessableError):
     pass
 
 

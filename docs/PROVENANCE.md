@@ -1,5 +1,36 @@
 # AI Use and Provenance
 
+## M3 route error-handling migration to domain errors (#163)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED; AI tool: Claude Code (Claude Opus 5.5).
+- Artifacts: exception base classes in `app/services/customer_service.py`,
+  `cart_service.py`, `catalog.py`, `checkout_service.py`, `order_service.py`,
+  `menu_service.py`, `restaurant_service.py`, `app/repositories/cart_repo.py`
+  and `customer_repo.py`; the route modules `orders.py`, `cart.py`,
+  `customers.py`, `auth.py`, `menu.py` and `restaurants.py` in `app/routes/`.
+- Purpose and influence: pure refactor. Each exception that every route mapped
+  to one status with `str(exc)` now subclasses the #161 domain error for that
+  status, and its hand-written `try/except` mapping was removed. Menu lookup
+  errors now carry their detail at the raise site. Only the 401 mapping for
+  `InvalidCredentialsError` remains, with a comment, because it needs the
+  `WWW-Authenticate: Bearer` header. No status, body or header changed.
+- Validation: `grep -c "except" app/routes/*.py` went from customers 4, cart 6,
+  auth 2, orders 7, restaurants 2, menu 8 (others 0) to auth 1 and 0 elsewhere.
+  The full strict Python suite passed 1393 tests before the change and after
+  each of the six module migrations, with no test edited. Node passed 108
+  frontend tests. `app.openapi()` dumped as sorted-key JSON was byte-identical
+  before and after. A differential probe recorded 154 error responses (each
+  exception every route caught, injected at the service call; unmapped
+  exceptions; 34 real request flows) on the base and migrated trees. Status,
+  body, content type and `WWW-Authenticate` were identical apart from the
+  order timestamp. Unmapped errors stayed plain-text 500. Data-file and diff
+  whitespace checks passed.
+  Stacked re-check: applied on top of #151-#158 the change is identical, the
+  full strict suite passed 1564 Python and 148 Node tests, and `app.openapi()`
+  including the delivery and report routes is byte-identical before and after.
+- Reference: [issue #163](https://github.com/DavidZ666/Food_delivery/issues/163).
+
 ## M3 reports page (#158)
 
 - Student: Zihan Tao (GitHub `freesialuo`).
