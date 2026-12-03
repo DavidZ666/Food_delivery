@@ -1,5 +1,38 @@
 # AI Use and Provenance
 
+## M3 management order board page (#142)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED; AI tool: Claude Code (Claude Opus 5.5).
+- Artifacts: `frontend/manage-orders.html`, `frontend/js/manage-orders.js`,
+  `frontend/js/order-board.js`, `frontend/js/staff-links.js`, the Staff tools
+  section in `frontend/account.html` and `frontend/js/account.js`, the order
+  board rules in `frontend/css/styles.css`, `tests/frontend/order-board.test.mjs`,
+  `tests/frontend/staff-links.test.mjs`, the M3 order case in
+  `tests/frontend/orders.test.mjs` and the new `PAGES` entry in
+  `tests/test_frontend_design.py`.
+- Purpose and influence: give restaurant owners and admins a status-filtered
+  order board with the next valid action and a two-step cancel, and link it
+  from the account page. The page only chooses which buttons to show; the
+  backend still enforces roles and transitions, and a 409 is announced before
+  the list reloads.
+- Validation: the two new Node test files failed first because the modules did
+  not exist; the M3 `isOrder` case passed on the existing validator, so it
+  needed no change. Afterwards the full strict Python suite passed 1347 tests
+  and Node passed 127 frontend tests. A manual run against a local server with
+  temporary data showed the signed-out message with no API calls, the staff
+  message for a customer role, filtering, `placed` to `preparing`, the two-step
+  cancel with "Keep order", a 409 announced for a stale card, and no horizontal
+  scrolling at 320 px. The cancel route (#144) was not on this base yet, so a
+  confirmed cancel was only seen announcing that error; the request path and
+  body are covered by the Node tests. Data-file and diff whitespace checks
+  passed.
+  Stacked re-check: on top of #144-#157 the full strict suite passed 1563
+  Python and 127 Node tests; in a browser acceptance run against the real
+  backend an owner filtered the board, moved an order to `preparing` and
+  `ready_for_pickup`, and confirmed a two-step cancel.
+- Reference: [issue #142](https://github.com/DavidZ666/Food_delivery/issues/142).
+
 ## M3 report calculations and endpoints (#157)
 
 - Student: Zihan Tao (GitHub `freesialuo`).
