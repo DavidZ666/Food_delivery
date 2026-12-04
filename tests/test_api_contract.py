@@ -1,11 +1,17 @@
 """Execute the published OpenAPI examples against isolated JSON storage."""
 import json
+import re
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 
+CONTRACT = Path(__file__).resolve().parents[1] / "docs" / "API_CONTRACT.md"
+HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
+ROW_OPERATION = re.compile(r"(GET|POST|PUT|PATCH|DELETE) `([^`]+)`")
+STATUS_CODE = re.compile(r"(?<!#)\b[1-5]\d\d\b")  # "#157" is an issue, not a status
 
 OPERATIONS = [
     ("get", "/health", 200),
@@ -171,3 +177,83 @@ def test_health_is_liveness_even_with_missing_storage(client, data_dir, contract
     assert client.get("/health").json() == {"status": "ok"}
     response = contract["paths"]["/health"]["get"]["responses"]["200"]
     assert response["content"]["application/json"]["schema"]["$ref"].endswith("/HealthResponse")
+
+
+def table_cells(line):
+    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+
+def contract_rows():
+    """Map (method, path) to status codes from the contract's operation tables.
+
+    An operation table has a header that starts with "Method and path" and ends
+    with "Status codes"; each body row starts with ``METHOD `path` `` and the
+    status codes are all three-digit numbers in its last cell.
+    """
+    rows, problems, in_table = {}, [], False
+    for number, line in enumerate(CONTRACT.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.startswith("|"):
+            in_table = False
+            continue
+        cells = table_cells(line)
+        if cells[0] == "Method and path":
+            in_table = cells[-1] == "Status codes"
+            continue
+        if not in_table or set(line) <= set("|-: "):
+            continue
+        match = ROW_OPERATION.match(cells[0])
+        if match is None:
+            problems.append(f"line {number}: cannot read the operation in {cells[0]!r}")
+            continue
+        key = (match[1].lower(), match[2])
+        if key in rows:
+            problems.append(f"line {number}: {match[1]} {match[2]} is documented twice")
+        rows[key] = set(STATUS_CODE.findall(cells[-1]))
+    assert not problems, "\n".join(problems)
+    return rows
+
+
+def openapi_operations():
+    spec = TestClient(app).get("/openapi.json").json()
+    return {
+        (method, path): operation
+        for path, methods in spec["paths"].items()
+        for method, operation in methods.items() if method in HTTP_METHODS
+    }
+
+
+def test_contract_operation_tables_are_found():
+    assert len(contract_rows()) >= 30
+
+
+def test_every_operation_is_documented():
+    documented = contract_rows()
+    problems = []
+    for (method, path), operation in openapi_operations().items():
+        name = f"{method.upper()} {path}"
+        if (method, path) not in documented:
+            problems.append(f"{name}: missing from docs/API_CONTRACT.md")
+            continue
+        declared, listed = set(operation["responses"]), documented[(method, path)]
+        if declared != listed:
+            problems.append(f"{name}: contract lists {sorted(listed)}, OpenAPI declares {sorted(declared)}")
+    assert not problems, "\n".join(problems)
+
+
+def test_every_documented_operation_exists():
+    implemented = openapi_operations()
+    stale = [f"{method.upper()} {path}" for method, path in contract_rows() if (method, path) not in implemented]
+    assert not stale, "documented but not in /openapi.json: " + ", ".join(stale)
+
+
+def test_every_operation_has_metadata():
+    problems = []
+    for (method, path), operation in openapi_operations().items():
+        name = f"{method.upper()} {path}"
+        problems += [f"{name}: no {field}" for field in ("summary", "description") if not operation.get(field)]
+        for parameter in operation.get("parameters", []):
+            if not parameter.get("description"):
+                problems.append(f"{name}: parameter {parameter['name']} has no description")
+            if not parameter.get("schema", {}).get("examples"):
+                problems.append(f"{name}: parameter {parameter['name']} has no schema examples")
+    assert not problems, "\n".join(problems)

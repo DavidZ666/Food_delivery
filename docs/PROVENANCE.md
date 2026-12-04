@@ -1216,3 +1216,25 @@
   change. `git diff --check` passed. The Docker rehearsal was not run locally
   (Colima was not running).
 - Reference: [issue #171](https://github.com/DavidZ666/Food_delivery/issues/171).
+
+## M3 OpenAPI and API contract alignment check (#162)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: Claude Code (Claude Opus).
+- Artifacts: `tests/test_api_contract.py`, `docs/API_CONTRACT.md`,
+  `app/core/auth.py` and `app/main.py`.
+- Purpose and influence: fail the suite when `/openapi.json` and the
+  contract's operation tables disagree about operations or status codes, or
+  when an operation lacks a summary, description or parameter examples. The
+  check found that the cancellation, delivery and report operations had no
+  complete status-code rows and that the 13 `/customers/{customer_id}…`
+  operations published `customer_id` without a description or example; both
+  were fixed without changing runtime behavior.
+- Validation: `PYTHONWARNDEFAULTENCODING=1 .venv/bin/python -X utf8 -m pytest
+  tests -q --strict-config --strict-markers` reported `1568 passed`;
+  `.venv/bin/python -m pytest tests/test_api_contract.py -v` reported
+  `65 passed`; `node --test "tests/frontend/*.test.mjs"` reported 148 passed.
+  Deleting the report rows, removing 403 from `GET /drivers`, adding a
+  nonexistent operation and backticking a method each made the check fail
+  with a message naming the operation or line.
+- Reference: [issue #162](https://github.com/DavidZ666/Food_delivery/issues/162).
