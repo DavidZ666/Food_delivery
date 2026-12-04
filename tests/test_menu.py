@@ -121,6 +121,22 @@ def test_reads_do_not_change_storage(client, data_dir, menu_data):
         client.get(path)
     assert [path.read_bytes() for path in files] == before
 
+def test_repository_lists_products_by_restaurant(menu_data):
+    assert product_repo.list_by_restaurant(101) == [
+        menu_data[0],
+        menu_data[2],
+    ]
+
+def test_repository_gets_product_for_correct_restaurant(menu_data):
+    assert product_repo.get_by_id_for_restaurant(101, 8) == menu_data[0]
+
+
+def test_repository_rejects_product_from_different_restaurant(menu_data):
+    assert product_repo.get_by_id_for_restaurant(101, 3) is None
+
+
+def test_repository_returns_none_for_missing_product(menu_data):
+    assert product_repo.get_by_id_for_restaurant(101, 999) is None
 
 #Create menu item tests
 
