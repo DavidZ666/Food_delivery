@@ -473,3 +473,27 @@ inject temporary-file, serialization and replacement failures. They also check
 partial updates, no-ops, unchanged ownership and retry after a failed write.
 All menu writes share the same transaction, preserving omitted fields and
 concurrent changes within one process. Deletion preserves every other record.
+
+## Run with Docker
+
+Make sure Docker Desktop is installed and running before starting the application.
+
+From the project root directory, run:
+
+```bash
+docker compose up --build
+```
+
+This builds the backend and frontend Docker images and starts the application containers.
+
+Once the containers are running, open the application at:
+
+http://localhost:8080
+
+To stop the application, press `Ctrl+C` in the terminal and run:
+
+```bash
+docker compose down
+```
+
+Application data is stored in a Docker-managed volume (`bytebites-data`), so it persists when the containers are stopped and restarted.
