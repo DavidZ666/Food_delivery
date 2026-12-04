@@ -19,6 +19,25 @@ const MANAGER = {
 
 export const MANAGER_CREDENTIALS = { email: MANAGER.email, password: "manager-test-password" };
 
+// Test-only admin (dispatch, reports) and driver for the fulfillment tests (#166).
+const ADMIN = {
+  id: 2, name: "Ada Admin", email: "admin@example.com", phone: "250-555-0101",
+  delivery_address: { address: "2 Main St", city: "Kelowna", province: "BC", postal_code: "V1V 1V1" },
+  password_hash: "scrypt$16384$8$1$c11744a54fc9307d5af105298d50e328$b779094293e4c2f5d164eba77f2e6a0b11bb8875757df5a5ab42552e095b6396a4746abef98c0258366dd3db2babc31f73dc7ee3281491def8ecc963227c3774",
+  role: "admin", is_active: true,
+};
+
+const DRIVER = {
+  id: 3, name: "Dana Driver", email: "driver@example.com", phone: "250-555-0102",
+  delivery_address: { address: "3 Main St", city: "Kelowna", province: "BC", postal_code: "V1V 1V1" },
+  password_hash: "scrypt$16384$8$1$c6dc57b56fc58cd8b1610e25e4235d88$02e18ca07a3c10eac562094bafcbbadc193766854200c32976107a145de74b8476c63b34b8a7ad35a8d7e21546fb7be5d07579ca5a8a51452aa0338dd512a0f6",
+  role: "driver", is_active: true,
+};
+
+export const ADMIN_CREDENTIALS = { email: ADMIN.email, password: "admin-test-password" };
+export const DRIVER_CREDENTIALS = { email: DRIVER.email, password: "driver-test-password" };
+export const DRIVER_NAME = DRIVER.name;
+
 // Sign in through the UI (#95); lands on the account page.
 export async function signInThroughUi(page, app, { email, password }) {
   await page.goto(`${app.url}/app/sign-in.html`);
@@ -63,7 +82,7 @@ export const test = base.extend({
     // Every test starts with isolated customer/cart/order storage.
     await writeFile(
       join(directory, "customers.json"),
-      JSON.stringify([MANAGER])
+      JSON.stringify([MANAGER, ADMIN, DRIVER])
     );
     await writeFile(join(directory, "carts.json"), "[]");
     await writeFile(join(directory, "orders.json"), "[]");
