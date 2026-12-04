@@ -334,6 +334,9 @@ details legend { font-size: var(--step-0); color: var(--muted); font-weight: 600
 #orders-list li { border-top: 1px solid var(--line); padding: var(--space-2) 0; }
 #orders-list h2 { font-size: var(--step-1); margin-bottom: var(--space-1); }
 #orders-list p { color: var(--muted); margin: 0; }
+.status-history { margin: 0; padding-left: var(--space-3); }
+.status-history li + li { margin-top: 0.25rem; }
+.order-card .actions { margin: var(--space-2) 0 0; }
 
 /* Management order board (#142) */
 .board-filter { max-width: 20rem; }

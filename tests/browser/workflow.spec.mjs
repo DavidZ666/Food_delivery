@@ -445,3 +445,101 @@ test("signed-out and expired sessions cannot use protected UI operations", async
   await page.goto(`${app.url}/app/orders.html`);
   await expect(page.locator("#orders-sign-in")).toBeVisible();
 });
+
+async function checkOut(page) {
+  const response = await responseFor(
+    page,
+    "POST",
+    /\/customers\/\d+\/checkout$/,
+    () => page.locator("#cart-checkout").click()
+  );
+  expect(response.status()).toBe(201);
+  return response.json();
+}
+
+function detailFact(page, term) {
+  return page.locator("#order-detail dt").filter({ hasText: new RegExp(`^${term}$`) })
+    .locator("xpath=following-sibling::dd[1]");
+}
+
+test("customers see stored status and history and can cancel only placed orders", async ({
+  page,
+  app,
+  request,
+}) => {
+  const seed = await seedMenu(app, request);
+  await registerAndSignIn(page, app);
+  await openRestaurant(page, app, seed.restaurant);
+  await addItem(page, seed.rice);
+  const order = await checkOut(page);
+
+  // The confirmation uses the name stored on the order.
+  await expect(page.locator("#order-confirmation-details")).toContainText(seed.restaurant.name);
+
+  // Renaming the restaurant later must not change what the order shows.
+  const renamed = await request.patch(`${app.url}/restaurants/${seed.restaurant.id}`, {
+    headers: seed.headers,
+    data: { name: "Renamed Kitchen" },
+  });
+  expect(renamed.status()).toBe(200);
+
+  await page.goto(`${app.url}/app/orders.html`);
+  const row = page.locator("#orders-list li").filter({ hasText: `Order #${order.order_id}` });
+  await expect(row).toContainText(`Placed · ${seed.restaurant.name} ·`);
+  await expect(page.locator("#orders-list")).not.toContainText("Renamed Kitchen");
+
+  await row.getByRole("link", { name: `Order #${order.order_id}`, exact: true }).click();
+  await expect(detailFact(page, "Restaurant")).toHaveText(seed.restaurant.name);
+  await expect(detailFact(page, "Status")).toHaveText("Placed");
+  await expect(page.locator(".status-history li")).toHaveCount(1);
+
+  // The two-step cancel works from the keyboard; Keep order backs out.
+  const cancel = page.getByRole("button", { name: "Cancel order", exact: true });
+  await cancel.focus();
+  await page.keyboard.press("Enter");
+  const keep = page.getByRole("button", { name: "Keep order", exact: true });
+  await expect(keep).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "Confirm cancellation", exact: true })).toBeFocused();
+
+  const response = await responseFor(page, "POST", /\/orders\/\d+\/cancel$/,
+    () => page.keyboard.press("Enter"));
+  expect(response.status()).toBe(200);
+
+  await expect(page.locator("#orders-status")).toHaveText(`Order #${order.order_id} cancelled.`);
+  await expect(detailFact(page, "Status")).toHaveText("Cancelled");
+  await expect(page.locator(".status-history li")).toHaveText([/^Placed — /, /^Cancelled — /]);
+  await expect(page.getByRole("button", { name: "Cancel order" })).toHaveCount(0);
+
+  // The cancellation survives a restart.
+  await app.restart();
+  await signInThroughUi(page, app, CUSTOMER);
+  await page.goto(`${app.url}/app/orders.html?id=${order.order_id}`);
+  await expect(detailFact(page, "Status")).toHaveText("Cancelled");
+  await expect(page.locator(".status-history li")).toHaveCount(2);
+
+  // A stale page gets the backend's 409 and then shows the current order.
+  await openRestaurant(page, app, { ...seed.restaurant, name: "Renamed Kitchen" });
+  await addItem(page, seed.rice);
+  const second = await checkOut(page);
+  await page.goto(`${app.url}/app/orders.html?id=${second.order_id}`);
+  await page.getByRole("button", { name: "Cancel order", exact: true }).click();
+
+  const token = await app.signIn();
+  const advanced = await request.post(`${app.url}/orders/${second.order_id}/status`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { status: "preparing" },
+  });
+  expect(advanced.status()).toBe(200);
+
+  const conflict = await responseFor(page, "POST", /\/orders\/\d+\/cancel$/,
+    () => page.getByRole("button", { name: "Confirm cancellation", exact: true }).click());
+  expect(conflict.status()).toBe(409);
+  await expect(page.locator("#orders-status")).toHaveText((await conflict.json()).detail);
+  await expect(page.locator("#orders-status")).toHaveAttribute("data-kind", "error");
+  await expect(detailFact(page, "Status")).toHaveText("Preparing");
+  await expect(page.getByRole("button", { name: "Cancel order" })).toHaveCount(0);
+});

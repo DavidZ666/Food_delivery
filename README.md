@@ -133,7 +133,7 @@ and mobile layout from 320px.
 | Create an account | /app/register.html | `POST /customers` |
 | Sign in | /app/sign-in.html | `POST /auth/login` |
 | Account | /app/account.html | `GET` + `PATCH /customers/{customer_id}`, `POST /customers/{customer_id}/deactivate` |
-| Your orders | /app/orders.html (one order: ?id={order_id}) | `GET /customers/{customer_id}/orders[/{order_id}]`, `GET /restaurants` for names |
+| Your orders | /app/orders.html (one order: ?id={order_id}) | `GET /customers/{customer_id}/orders[/{order_id}]`, `POST /customers/{customer_id}/orders/{order_id}/cancel` |
 
 **Create form:** checks the required fields first, then sends the request. If
 the API sends back a 422 the errors show up next to the fields they belong to.
@@ -166,6 +166,16 @@ reloaded afterwards, the message still gives the order number and the cart
 controls stay disabled until Reload cart works. The Orders page in the nav lists the signed-in
 customer's orders newest first and `orders.html?id=N` shows one order. Unknown
 order IDs show "Order not found".
+
+**Order status and cancellation (#145):** the list and the order page show the
+status label (for example "Ready for pickup") and the restaurant name stored on
+the order at checkout, so renaming a restaurant later does not change old
+orders (orders from before the snapshot show "Restaurant #id"). The order page
+lists the full status history oldest first and, once a delivery exists, its
+state and driver. A placed order has a Cancel order button that asks to
+confirm ("Confirm cancellation" or "Keep order"). The result is announced in
+the status line; if the backend refuses (409, for example because preparation
+started) its message is shown and the order is reloaded.
 
 The JS is split up so most of it can be tested:
 - `js/api.js` makes the requests and turns errors into an `ApiError`
