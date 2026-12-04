@@ -77,7 +77,7 @@ async function loadMenu() {
       if (item.image) {
         const image = document.createElement("img");
         image.src = item.image;
-        image.alt = item.name;
+        image.alt = "";
         image.className = "menu-item-image";
         image.loading = "lazy";
         //hide the image if its URL cannot be loaded
@@ -108,5 +108,6 @@ async function loadMenu() {
     list.setAttribute("aria-busy", "false");
   }
 }
+
 document.querySelector("#retry-menu").addEventListener("click", loadMenu);
 loadRestaurant();
