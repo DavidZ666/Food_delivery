@@ -4,7 +4,6 @@ from fastapi import (
     APIRouter,
     Body,
     Depends,
-    HTTPException,
     Path,
     Query,
 )
@@ -123,10 +122,7 @@ def create_restaurant(restaurant: Annotated[RestaurantCreate, Body(
 def get_restaurant(
     restaurant_id: Annotated[int, Path(description="Stored integer restaurant ID; an unknown integer returns 404.", examples=[1])],
 ):
-    try:
-        return restaurant_service.get_restaurant(restaurant_id)
-    except restaurant_service.RestaurantNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return restaurant_service.get_restaurant(restaurant_id)
 
 @router.patch(
     "/restaurants/{restaurant_id}",
@@ -201,13 +197,7 @@ def update_restaurant(
         ),
     ],
 ):
-    try:
-        return restaurant_service.update_restaurant(
-            restaurant_id,
-            restaurant,
-        )
-    except restaurant_service.RestaurantNotFoundError as exc:
-        raise HTTPException(
-            status_code=404,
-            detail=str(exc),
-        ) from exc
+    return restaurant_service.update_restaurant(
+        restaurant_id,
+        restaurant,
+    )

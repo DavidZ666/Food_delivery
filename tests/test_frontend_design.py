@@ -13,7 +13,8 @@ PAGES = {
     "index.html": "./", "create-restaurant.html": "create-restaurant.html",
     "edit-restaurant.html": "edit-restaurant.html", "restaurant.html": None, "menu-item.html": None,
     "register.html": None, "sign-in.html": None, "account.html": "account.html",
-    "orders.html": "orders.html",
+    "orders.html": "orders.html", "manage-orders.html": None,
+    "reports.html": None,
 }
 TEXT_PAIRS = [
     ("ink", "paper"), ("muted", "paper"), ("accent", "paper"), ("danger", "paper"),

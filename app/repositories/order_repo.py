@@ -58,6 +58,8 @@ def _validate_records(records) -> None:
             latest = max(order.deliveries, key=lambda d: d.delivery_id, default=None)
             if latest is None or latest.status != "delivered":
                 raise ValueError("A delivered order requires its latest delivery to be delivered")
+        elif any(delivery.status == "delivered" for delivery in order.deliveries):
+            raise ValueError("A delivered delivery requires its order to be delivered")
 
 
 def _check_snapshot(old: dict, new: dict) -> None:

@@ -1,11 +1,12 @@
 """Active cart retrieval and initialization for active customers (#82)."""
 
+from app.core.errors import NotFoundError
 from app.repositories import cart_repo
 from app.schemas.cart import CartItemAdd, CartItemUpdate, CartRead
 from app.services import catalog, customer_service
 
 
-class CartNotFoundError(LookupError):
+class CartNotFoundError(NotFoundError):
     pass
 
 
@@ -51,7 +52,7 @@ def add_item(customer_id: int, item: CartItemAdd) -> CartRead:
     return CartRead.model_validate(cart)
 
 
-class CartItemNotFoundError(LookupError):
+class CartItemNotFoundError(NotFoundError):
     pass
 
 

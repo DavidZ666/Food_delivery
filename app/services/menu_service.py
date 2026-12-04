@@ -1,18 +1,19 @@
+from app.core.errors import NotFoundError
 from app.repositories import product_repo, restaurant_repo
 
 
-class RestaurantNotFound(Exception):
+class RestaurantNotFound(NotFoundError):
     pass
 
 
-class MenuItemNotFound(Exception):
+class MenuItemNotFound(NotFoundError):
     pass
 
 
 def _validate_restaurant(restaurant_id: int):
     restaurant = restaurant_repo.get_by_id(restaurant_id)
     if restaurant is None:
-        raise RestaurantNotFound
+        raise RestaurantNotFound("Restaurant not found")
     return restaurant
 
 
@@ -28,7 +29,7 @@ def get_menu_item(restaurant_id: int, product_id: int):
     for product in list_menu(restaurant_id):
         if product["product_id"] == product_id:
             return product
-    raise MenuItemNotFound
+    raise MenuItemNotFound("Menu item not found")
 
 
 def create_menu_item(restaurant_id: int, data: dict):
@@ -41,7 +42,7 @@ def update_menu_item(restaurant_id: int, product_id: int, changes: dict):
     try:
         return product_repo.update_by_id(restaurant_id, product_id, changes)
     except product_repo.ProductRecordNotFoundError:
-        raise MenuItemNotFound from None
+        raise MenuItemNotFound("Menu item not found") from None
 
 
 def delete_menu_item(restaurant_id: int, product_id: int):
@@ -49,4 +50,4 @@ def delete_menu_item(restaurant_id: int, product_id: int):
     try:
         product_repo.delete_by_id(restaurant_id, product_id)
     except product_repo.ProductRecordNotFoundError:
-        raise MenuItemNotFound from None
+        raise MenuItemNotFound("Menu item not found") from None

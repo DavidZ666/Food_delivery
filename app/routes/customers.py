@@ -1,10 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, Path
 
 from app.core.api_contract import STORAGE_FAILURE
 from app.core.auth import require_account_access
-from app.repositories.customer_repo import DuplicateEmailError
 from app.schemas.customer import CustomerCreate, CustomerRead, CustomerUpdate
 from app.schemas.error import ErrorResponse
 from app.services import customer_service
@@ -32,14 +31,7 @@ ACCOUNT_ERRORS = {
     },
 )
 def register_customer(customer: CustomerCreate):
-    try:
-        return customer_service.register_customer(customer)
-    except DuplicateEmailError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-
-
-def _not_found(exc: customer_service.CustomerNotFoundError) -> HTTPException:
-    return HTTPException(status_code=404, detail=str(exc))
+    return customer_service.register_customer(customer)
 
 
 @router.get(
@@ -49,10 +41,7 @@ def _not_found(exc: customer_service.CustomerNotFoundError) -> HTTPException:
     responses=ACCOUNT_ERRORS,
 )
 def get_customer(customer_id: CustomerId):
-    try:
-        return customer_service.get_customer(customer_id)
-    except customer_service.CustomerNotFoundError as exc:
-        raise _not_found(exc) from exc
+    return customer_service.get_customer(customer_id)
 
 
 @router.patch(
@@ -66,10 +55,7 @@ def get_customer(customer_id: CustomerId):
     responses=ACCOUNT_ERRORS,
 )
 def update_customer(customer_id: CustomerId, update: CustomerUpdate):
-    try:
-        return customer_service.update_customer(customer_id, update)
-    except customer_service.CustomerNotFoundError as exc:
-        raise _not_found(exc) from exc
+    return customer_service.update_customer(customer_id, update)
 
 
 @router.post(
@@ -82,7 +68,4 @@ def update_customer(customer_id: CustomerId, update: CustomerUpdate):
     responses=ACCOUNT_ERRORS,
 )
 def deactivate_customer(customer_id: CustomerId):
-    try:
-        return customer_service.deactivate_customer(customer_id)
-    except customer_service.CustomerNotFoundError as exc:
-        raise _not_found(exc) from exc
+    return customer_service.deactivate_customer(customer_id)

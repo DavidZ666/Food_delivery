@@ -10,7 +10,7 @@ from app.core.api_contract import preserve_literal_openapi_examples
 from app.core.config import PROJECT_ROOT
 from app.core.errors import DomainError
 from app.routes import auth, cart, customers, health, menu, orders, restaurants
-from app.routes import order_management
+from app.routes import deliveries, order_management, reports
 
 app = FastAPI()
 
@@ -45,6 +45,8 @@ app.include_router(auth.router)
 app.include_router(cart.router)
 app.include_router(orders.router)
 app.include_router(order_management.router)
+app.include_router(deliveries.router)
+app.include_router(reports.router)
 
 
 @app.get("/", include_in_schema=False)
@@ -55,4 +57,7 @@ def frontend_home():
 # Mounted last so API routes take precedence. Same origin, so no CORS needed.
 app.mount("/app", StaticFiles(directory=PROJECT_ROOT / "frontend", html=True), name="frontend")
 
-preserve_literal_openapi_examples(app, health.router, restaurants.router, menu.router, order_management.router)
+preserve_literal_openapi_examples(
+    app, health.router, restaurants.router, menu.router, order_management.router, deliveries.router,
+    reports.router,
+)

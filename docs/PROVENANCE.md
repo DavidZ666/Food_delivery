@@ -1,5 +1,162 @@
 # AI Use and Provenance
 
+## M3 route error-handling migration to domain errors (#163)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED; AI tool: Claude Code (Claude Opus 5.5).
+- Artifacts: exception base classes in `app/services/customer_service.py`,
+  `cart_service.py`, `catalog.py`, `checkout_service.py`, `order_service.py`,
+  `menu_service.py`, `restaurant_service.py`, `app/repositories/cart_repo.py`
+  and `customer_repo.py`; the route modules `orders.py`, `cart.py`,
+  `customers.py`, `auth.py`, `menu.py` and `restaurants.py` in `app/routes/`.
+- Purpose and influence: pure refactor. Each exception that every route mapped
+  to one status with `str(exc)` now subclasses the #161 domain error for that
+  status, and its hand-written `try/except` mapping was removed. Menu lookup
+  errors now carry their detail at the raise site. Only the 401 mapping for
+  `InvalidCredentialsError` remains, with a comment, because it needs the
+  `WWW-Authenticate: Bearer` header. No status, body or header changed.
+- Validation: `grep -c "except" app/routes/*.py` went from customers 4, cart 6,
+  auth 2, orders 7, restaurants 2, menu 8 (others 0) to auth 1 and 0 elsewhere.
+  The full strict Python suite passed 1393 tests before the change and after
+  each of the six module migrations, with no test edited. Node passed 108
+  frontend tests. `app.openapi()` dumped as sorted-key JSON was byte-identical
+  before and after. A differential probe recorded 154 error responses (each
+  exception every route caught, injected at the service call; unmapped
+  exceptions; 34 real request flows) on the base and migrated trees. Status,
+  body, content type and `WWW-Authenticate` were identical apart from the
+  order timestamp. Unmapped errors stayed plain-text 500. Data-file and diff
+  whitespace checks passed.
+  Stacked re-check: applied on top of #151-#158 the change is identical, the
+  full strict suite passed 1564 Python and 148 Node tests, and `app.openapi()`
+  including the delivery and report routes is byte-identical before and after.
+- Reference: [issue #163](https://github.com/DavidZ666/Food_delivery/issues/163).
+
+## M3 reports page (#158)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED; AI tool: Claude Code (Claude Opus 5.5).
+- Artifacts: `frontend/reports.html`, `frontend/js/reports-page.js`,
+  `frontend/js/reports.js`, the Reports entry in `frontend/js/staff-links.js`,
+  the report table rules in `frontend/css/styles.css`,
+  `tests/frontend/reports.test.mjs`, the admin cases in
+  `tests/frontend/staff-links.test.mjs` and the new `PAGES` entry in
+  `tests/test_frontend_design.py`.
+- Purpose and influence: show administrators the three read-only reports
+  (revenue by restaurant, most-ordered items, orders by status) as captioned
+  tables with column and row headers and per-table empty text. The page only
+  formats and validates what the backend sends.
+- Validation: `reports.test.mjs` failed first because `reports.js` did not
+  exist, and two staff-link tests failed until admins got the Reports link.
+  Afterwards the full strict Python suite passed 1348 tests and Node passed
+  148 frontend tests. The report endpoints (#157) were not on this base, so a
+  manual run as admin showed the API error in the live region; with `fetch`
+  stubbed in the browser the tables rendered, the empty text appeared, and the
+  page did not scroll sideways at 320 px. Owner and signed-out visitors saw
+  their messages with no report requests. A separate Claude Code review agent
+  found no defects in this page. Data-file and diff whitespace checks passed.
+  Stacked re-check: with the #157 endpoints below it, the full strict suite
+  passed 1564 Python and 148 Node tests, and in a browser acceptance run the
+  three tables matched the report API values for the same data.
+- Reference: [issue #158](https://github.com/DavidZ666/Food_delivery/issues/158).
+
+## M3 management order board page (#142)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED; AI tool: Claude Code (Claude Opus 5.5).
+- Artifacts: `frontend/manage-orders.html`, `frontend/js/manage-orders.js`,
+  `frontend/js/order-board.js`, `frontend/js/staff-links.js`, the Staff tools
+  section in `frontend/account.html` and `frontend/js/account.js`, the order
+  board rules in `frontend/css/styles.css`, `tests/frontend/order-board.test.mjs`,
+  `tests/frontend/staff-links.test.mjs`, the M3 order case in
+  `tests/frontend/orders.test.mjs` and the new `PAGES` entry in
+  `tests/test_frontend_design.py`.
+- Purpose and influence: give restaurant owners and admins a status-filtered
+  order board with the next valid action and a two-step cancel, and link it
+  from the account page. The page only chooses which buttons to show; the
+  backend still enforces roles and transitions, and a 409 is announced before
+  the list reloads.
+- Validation: the two new Node test files failed first because the modules did
+  not exist; the M3 `isOrder` case passed on the existing validator, so it
+  needed no change. Afterwards the full strict Python suite passed 1347 tests
+  and Node passed 127 frontend tests. A manual run against a local server with
+  temporary data showed the signed-out message with no API calls, the staff
+  message for a customer role, filtering, `placed` to `preparing`, the two-step
+  cancel with "Keep order", a 409 announced for a stale card, and no horizontal
+  scrolling at 320 px. The cancel route (#144) was not on this base yet, so a
+  confirmed cancel was only seen announcing that error; the request path and
+  body are covered by the Node tests. Data-file and diff whitespace checks
+  passed.
+  Stacked re-check: on top of #144-#157 the full strict suite passed 1563
+  Python and 127 Node tests; in a browser acceptance run against the real
+  backend an owner filtered the board, moved an order to `preparing` and
+  `ready_for_pickup`, and confirmed a two-step cancel.
+- Reference: [issue #142](https://github.com/DavidZ666/Food_delivery/issues/142).
+
+## M3 report calculations and endpoints (#157)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED; AI tool: Claude Code (Claude Opus 5.5).
+- Artifacts: `app/schemas/report.py`, `app/services/report_service.py`,
+  `app/routes/reports.py`, the router registration in `app/main.py`,
+  `tests/test_report_service.py`, `tests/test_reports_api.py`, and the
+  "M3 reports (#157)" section of `docs/API_CONTRACT.md`.
+- Purpose and influence: add admin-only, read-only revenue-by-restaurant,
+  top-menu-item and order-status-count reports as pure functions over stored
+  order snapshots, with cent-exact revenue sums, documented tie rules
+  (value descending, then ID ascending) and snapshot names from the newest
+  order, so live menu or restaurant changes never alter past figures.
+- Validation: both new test files failed first at collection
+  (`ModuleNotFoundError: No module named 'app.schemas.report'`); after the
+  implementation they passed 36 tests. The full strict Python suite passed
+  1382 tests and Node passed 108 frontend tests. A separate Claude Code review
+  agent reran the suite and approved; its one judgement call (snapshot names
+  from counted orders only) was changed to the issue's literal "newest order"
+  rule. Data-file and diff whitespace checks passed.
+- Reference: [issue #157](https://github.com/DavidZ666/Food_delivery/issues/157).
+
+## M3 delivery pickup, completion and cancellation (#153)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED; AI tool: Claude Code (Claude Opus 5.5).
+- Artifacts: `advance_delivery` and `cancel_delivery` in
+  `app/services/delivery_service.py`, the two new routes in
+  `app/routes/deliveries.py`, `DeliveryStatusUpdate` in
+  `app/schemas/delivery.py`, the delivered-delivery rule in `_validate_records`
+  of `app/repositories/order_repo.py`, `tests/test_delivery_progress.py`, two
+  new storage faults in `tests/test_delivery_storage.py`, and the "Delivery
+  progress and cancellation (#153)" section and storage-table row of
+  `docs/API_CONTRACT.md`.
+- Purpose and influence: let the assigned driver or an admin pick up and
+  complete a delivery, moving the order in the same atomic order-file write,
+  and let admins cancel before pickup so the order can be re-dispatched. The
+  driver ownership check runs inside the transaction and precedes the 409.
+  Storage now also rejects a delivered delivery on an undelivered order.
+- Validation: the new test file first failed with `62 failed` (routes
+  missing), then `62 passed` after implementation; the two new storage faults
+  failed (`2 failed, 60 passed`) before the repository rule and passed after.
+  The full strict Python suite passed 1479 tests and Node passed 108 frontend
+  tests. `git diff --check` and `git diff --exit-code -- data/` were clean.
+- Reference: [issue #153](https://github.com/DavidZ666/Food_delivery/issues/153).
+
+## M3 delivery dispatch endpoints (#151)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED; AI tool: Claude Code (Claude Opus 5.5).
+- Artifacts: `app/routes/deliveries.py`, `app/services/delivery_service.py`,
+  `DriverAssignment` and `DriverRead` in `app/schemas/delivery.py`, router
+  registration in `app/main.py`, `tests/test_delivery_dispatch.py`, and the
+  "Delivery dispatch API (#151)" section of `docs/API_CONTRACT.md`.
+- Purpose and influence: add admin delivery creation, listing, driver listing
+  and driver assignment, and driver reads of their own deliveries, on top of
+  the embedded delivery storage from #150. Eligibility and assignability checks
+  run inside the order-file transaction; the driver name is a snapshot.
+- Validation: the new test file first failed at collection (missing
+  `DriverRead`), then with schemas only `69 failed`; after implementation
+  `69 passed`. The full strict Python suite passed 1415 tests and Node passed
+  108 frontend tests. `git diff --check` and `git diff --exit-code -- data/`
+  were clean.
+- Reference: [issue #151](https://github.com/DavidZ666/Food_delivery/issues/151).
+
 ## M3 order cancellation endpoints (#144)
 
 - Student: Zihan Tao (GitHub `freesialuo`).

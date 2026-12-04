@@ -1,3 +1,4 @@
+from app.core.errors import NotFoundError
 from app.repositories import restaurant_repo
 from app.schemas.restaurant import (
     RestaurantCreate,
@@ -5,7 +6,7 @@ from app.schemas.restaurant import (
     RestaurantUpdate,
 )
 
-class RestaurantNotFoundError(LookupError):
+class RestaurantNotFoundError(NotFoundError):
     """The requested restaurant does not exist in the stored collection."""
 
 

@@ -5,14 +5,15 @@ checkout called cart_service's private _menu_item helper, and each service had
 its own MenuItemUnavailableError and its own copy of the availability check.
 Now the rule lives here once and both services use it.
 """
+from app.core.errors import ConflictError, NotFoundError
 from app.repositories import product_repo, restaurant_repo
 
 
-class MenuItemNotFoundError(LookupError):
+class MenuItemNotFoundError(NotFoundError):
     pass
 
 
-class MenuItemUnavailableError(ValueError):
+class MenuItemUnavailableError(ConflictError):
     pass
 
 
