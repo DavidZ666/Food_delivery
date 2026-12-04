@@ -1,5 +1,33 @@
 # AI Use and Provenance
 
+## M3 reports page (#158)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED; AI tool: Claude Code (Claude Opus 5.5).
+- Artifacts: `frontend/reports.html`, `frontend/js/reports-page.js`,
+  `frontend/js/reports.js`, the Reports entry in `frontend/js/staff-links.js`,
+  the report table rules in `frontend/css/styles.css`,
+  `tests/frontend/reports.test.mjs`, the admin cases in
+  `tests/frontend/staff-links.test.mjs` and the new `PAGES` entry in
+  `tests/test_frontend_design.py`.
+- Purpose and influence: show administrators the three read-only reports
+  (revenue by restaurant, most-ordered items, orders by status) as captioned
+  tables with column and row headers and per-table empty text. The page only
+  formats and validates what the backend sends.
+- Validation: `reports.test.mjs` failed first because `reports.js` did not
+  exist, and two staff-link tests failed until admins got the Reports link.
+  Afterwards the full strict Python suite passed 1348 tests and Node passed
+  148 frontend tests. The report endpoints (#157) were not on this base, so a
+  manual run as admin showed the API error in the live region; with `fetch`
+  stubbed in the browser the tables rendered, the empty text appeared, and the
+  page did not scroll sideways at 320 px. Owner and signed-out visitors saw
+  their messages with no report requests. A separate Claude Code review agent
+  found no defects in this page. Data-file and diff whitespace checks passed.
+  Stacked re-check: with the #157 endpoints below it, the full strict suite
+  passed 1564 Python and 148 Node tests, and in a browser acceptance run the
+  three tables matched the report API values for the same data.
+- Reference: [issue #158](https://github.com/DavidZ666/Food_delivery/issues/158).
+
 ## M3 management order board page (#142)
 
 - Student: Zihan Tao (GitHub `freesialuo`).
