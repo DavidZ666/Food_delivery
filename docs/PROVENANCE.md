@@ -1238,3 +1238,26 @@
   nonexistent operation and backticking a method each made the check fail
   with a message naming the operation or line.
 - Reference: [issue #162](https://github.com/DavidZ666/Food_delivery/issues/162).
+
+## M3 integration, role-matrix and persistence-failure suite (#165)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: Claude Code (Claude Opus).
+- Artifacts: `tests/test_m3_integration.py`.
+- Purpose and influence: one suite that drives the real API on temporary data.
+  It covers the five M3 scenarios: standard fulfillment, an unavailable item,
+  a price change, an address change, and cancellation with invalid
+  transitions. The fulfillment scenario rereads the reports from a restarted
+  process. A role matrix sends each of 28 guarded routes eight kinds of
+  caller, and fails if a route is added without a matrix row. Nine order and
+  delivery workflows run while `orders.json` cannot be replaced. Each must
+  return 500, leave every data file unchanged and then succeed on retry. A
+  regression test keeps delivery IDs unique after a cancellation (#149). No
+  application code changed and no product defect was found.
+- Validation: `PYTHONWARNDEFAULTENCODING=1 .venv/bin/python -X utf8 -m pytest
+  tests -q --strict-config --strict-markers`: 1804 passed. The new file alone:
+  240 passed. Temporarily letting restaurant owners read reports, or dropping
+  the customer ownership check, failed 8 matrix cases each. Keeping temporary
+  files after a failed write failed 9 persistence cases.
+  `git diff --exit-code data/` and `git diff --check` passed.
+- Reference: [issue #165](https://github.com/DavidZ666/Food_delivery/issues/165).
