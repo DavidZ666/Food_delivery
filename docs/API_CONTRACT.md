@@ -860,3 +860,44 @@ order conversion is shared by checkout, lifecycle, and order reads through
 `to_public_order`; summaries are not passed back into persistence.
 
 Verification: `python -m pytest tests/test_delivery_storage.py tests/test_order_repo.py tests/test_order_retrieval.py -q`.
+
+## Order cancellation (#144)
+
+| Method and path | Guard | Success | Errors |
+| --- | --- | --- | --- |
+| POST `/customers/{customer_id}/orders/{order_id}/cancel` | `require_customer_owner` (no admin bypass) | 200 `Order` | 401, 403, 404, 409, 422, 500 |
+| POST `/orders/{order_id}/cancel` | `require_management` (`restaurant_owner`, `admin`) | 200 `Order` | 401, 403, 404, 409, 422, 500 |
+
+Neither route takes a request body. A successful cancellation returns the public
+`Order` with status `cancelled` and one appended timestamped `cancelled` history
+entry; all checkout snapshot fields are unchanged. The status check and the write
+use the #140 lifecycle table inside one `orders.json` transaction, so a failed
+check or write leaves the file unchanged. Cancelled orders stay readable through
+the customer's order history and the management `/orders` reads.
+
+| Current status | Customer route | Management route |
+| --- | --- | --- |
+| `placed` | 200 | 200 |
+| `preparing` | 409 | 200 |
+| `ready_for_pickup` (with or without an active delivery) | 409 | 409 |
+| `out_for_delivery`, `delivered`, `cancelled` | 409 | 409 |
+
+An order with an active delivery is always `ready_for_pickup` or
+`out_for_delivery` (#150 storage invariant), so it can never be cancelled.
+
+| Code | Condition and response |
+| --- | --- |
+| 401 | Missing/invalid/expired credentials: `{"detail":"Invalid credentials"}`. |
+| 403 | Inactive account; on the customer route any role other than `customer` (including `admin`) or another customer's `customer_id`; on the management route `customer` or `driver`: `{"detail":"Forbidden"}`. |
+| 404 | Unknown order ID, or (customer route) an order belonging to another customer: `{"detail":"Order not found"}`, the same answer as reading it. |
+| 409 | Status not cancellable by this actor: `{"detail":"Cannot change order status from <current> to cancelled"}`; file unchanged. |
+| 422 | Non-positive or non-integer `order_id`: validation errors in a `detail` array. |
+| 500 | Storage read/validation/write failure: plain-text `Internal Server Error`; file unchanged. |
+
+Guards run before path validation (`401 → 403 → 422 → 404/409 → 500`).
+Services: `order_service.cancel_order_for_customer(customer_id, order_id)` checks
+ownership inside the storage transaction before applying the `customer`
+transition; `order_service.cancel_order_for_management(order_id)` applies the
+`management` transition. Refunds and cancellation reasons are out of scope.
+
+Verification: `python -m pytest tests/test_order_cancellation.py -q`.

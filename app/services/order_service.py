@@ -46,3 +46,21 @@ def get_any_order(order_id: int) -> Order:
 def advance_order(order_id: int, target: str) -> Order:
     """Check and apply the management transition inside the storage transaction."""
     return order_lifecycle.transition_order(order_id, target, "management")
+
+
+def cancel_order_for_customer(customer_id: int, order_id: int) -> Order:
+    """Cancel the customer's own placed order; another customer's order is not found."""
+    customer_service.get_customer(customer_id)
+
+    def change(record: dict) -> dict:
+        # Checked inside the storage transaction, before revealing the order's status.
+        if record["customer_id"] != customer_id:
+            raise OrderNotFoundError("Order not found")
+        return order_lifecycle.apply_transition(record, "cancelled", "customer")
+
+    return to_public_order(order_repo.update_order(order_id, change))
+
+
+def cancel_order_for_management(order_id: int) -> Order:
+    """Cancel a placed or preparing order for management inside the storage transaction."""
+    return order_lifecycle.transition_order(order_id, "cancelled", "management")

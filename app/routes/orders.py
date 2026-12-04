@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 
-from app.core.api_contract import STORAGE_FAILURE
+from app.core.api_contract import STORAGE_FAILURE, json_response
 from app.core.auth import require_account_access, require_customer_owner
 from app.routes.cart import CART_TOTAL_RESPONSE
 from app.schemas.error import ErrorResponse
@@ -93,5 +93,33 @@ def list_orders(customer_id: ReadCustomerId):
 def get_order(customer_id: ReadCustomerId, order_id: OrderId):
     try:
         return order_service.get_order(customer_id, order_id)
+    except (customer_service.CustomerNotFoundError, order_service.OrderNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post(
+    "/customers/{customer_id}/orders/{order_id}/cancel", response_model=Order, dependencies=CUSTOMER_OWNER,
+    summary="Cancel one of my orders",
+    description=(
+        "Cancel the signed-in customer's own order while it is still placed, appending a timestamped "
+        "cancelled history entry in one atomic update. No request body. Once the restaurant has started "
+        "preparing it, or it is already cancelled, the request returns 409 without writing. An unknown "
+        "order, or an order belonging to another customer, returns 404 Order not found. Administrators "
+        "cannot use this route; management cancels through POST /orders/{order_id}/cancel."
+    ),
+    responses={
+        **ORDER_ERRORS,
+        403: {"model": ErrorResponse, **json_response(
+            {"detail": "Forbidden"}, "Deactivated account, a role other than customer, or another customer's ID.")},
+        404: {"model": ErrorResponse, **json_response(
+            {"detail": "Order not found"}, "Unknown order, or an order belonging to another customer.")},
+        409: {"model": ErrorResponse, **json_response(
+            {"detail": "Cannot change order status from preparing to cancelled"},
+            "The order is no longer placed; storage is unchanged.")},
+    },
+)
+def cancel_order(customer_id: CustomerId, order_id: OrderId):
+    try:
+        return order_service.cancel_order_for_customer(customer_id, order_id)
     except (customer_service.CustomerNotFoundError, order_service.OrderNotFoundError) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
