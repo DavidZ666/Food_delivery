@@ -1,13 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, Path
 
 from app.core.api_contract import STORAGE_FAILURE, json_response
 from app.core.auth import require_account_access, require_customer_owner
 from app.routes.cart import CART_TOTAL_RESPONSE
 from app.schemas.error import ErrorResponse
 from app.schemas.order import Order
-from app.services import cart_service, catalog, checkout_service, customer_service, order_service
+from app.services import checkout_service, order_service
 
 
 router = APIRouter(tags=["Orders"])
@@ -40,16 +40,7 @@ ORDER_ERRORS = {
     },
 )
 def checkout(customer_id: CustomerId):
-    try:
-        return checkout_service.checkout(customer_id)
-    except customer_service.InactiveCustomerError as exc:
-        raise HTTPException(status_code=403, detail="Forbidden") from exc
-    except (cart_service.CartNotFoundError, customer_service.CustomerNotFoundError) as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except (checkout_service.EmptyCartError, catalog.MenuItemUnavailableError) as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    except cart_service.CartTotalError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return checkout_service.checkout(customer_id)
 
 
 OrderId = Annotated[int, Path(gt=0, description="Stored order ID belonging to this customer.", examples=[1])]
@@ -74,10 +65,7 @@ ORDER_READ_ERRORS = {
     responses=ORDER_READ_ERRORS,
 )
 def list_orders(customer_id: ReadCustomerId):
-    try:
-        return order_service.list_orders(customer_id)
-    except customer_service.CustomerNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return order_service.list_orders(customer_id)
 
 
 @router.get(
@@ -91,10 +79,7 @@ def list_orders(customer_id: ReadCustomerId):
     responses=ORDER_READ_ERRORS,
 )
 def get_order(customer_id: ReadCustomerId, order_id: OrderId):
-    try:
-        return order_service.get_order(customer_id, order_id)
-    except (customer_service.CustomerNotFoundError, order_service.OrderNotFoundError) as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return order_service.get_order(customer_id, order_id)
 
 
 @router.post(
@@ -119,7 +104,4 @@ def get_order(customer_id: ReadCustomerId, order_id: OrderId):
     },
 )
 def cancel_order(customer_id: CustomerId, order_id: OrderId):
-    try:
-        return order_service.cancel_order_for_customer(customer_id, order_id)
-    except (customer_service.CustomerNotFoundError, order_service.OrderNotFoundError) as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return order_service.cancel_order_for_customer(customer_id, order_id)

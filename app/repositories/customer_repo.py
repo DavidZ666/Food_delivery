@@ -3,6 +3,7 @@ from copy import deepcopy
 from pydantic import TypeAdapter
 
 from app.core.config import get_data_dir
+from app.core.errors import ConflictError
 from app.repositories.json_store import read_json_array, update_json
 from app.schemas.customer import CustomerRecord
 
@@ -11,7 +12,7 @@ class CustomerRecordNotFoundError(LookupError):
     pass
 
 
-class DuplicateEmailError(ValueError):
+class DuplicateEmailError(ConflictError):
     pass
 
 

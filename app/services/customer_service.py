@@ -1,4 +1,5 @@
 from app.core import customer_auth
+from app.core.errors import ForbiddenError, NotFoundError
 from app.repositories import customer_repo
 from app.schemas.auth import LoginRequest, TokenResponse
 from app.schemas.customer import CustomerCreate, CustomerRead, CustomerUpdate
@@ -8,11 +9,11 @@ class InvalidCredentialsError(ValueError):
     pass
 
 
-class InactiveCustomerError(PermissionError):
+class InactiveCustomerError(ForbiddenError):
     pass
 
 
-class CustomerNotFoundError(LookupError):
+class CustomerNotFoundError(NotFoundError):
     pass
 
 

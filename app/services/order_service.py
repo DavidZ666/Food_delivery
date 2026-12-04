@@ -1,11 +1,12 @@
 """Order history and single-order reads (#92). Orders are stored snapshots, never recalculated."""
+from app.core.errors import NotFoundError
 from app.repositories import order_repo
 from app.schemas.order import Order, OrderStatus
 from app.services import customer_service, order_lifecycle
 from app.services.order_snapshot import to_public_order
 
 
-class OrderNotFoundError(LookupError):
+class OrderNotFoundError(NotFoundError):
     pass
 
 

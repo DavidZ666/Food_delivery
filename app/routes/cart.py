@@ -1,12 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Response
+from fastapi import APIRouter, Depends, Path, Response
 
 from app.core.api_contract import STORAGE_FAILURE
 from app.core.auth import require_customer_owner
 from app.schemas.cart import CartItemAdd, CartItemUpdate, CartRead
 from app.schemas.error import ErrorResponse
-from app.services import cart_service, catalog, customer_service
+from app.services import cart_service
 
 
 router = APIRouter(tags=["Cart"])
@@ -29,16 +29,6 @@ CART_TOTAL_RESPONSE = {
 }
 
 
-def _http_error(exc: Exception) -> HTTPException:
-    if isinstance(exc, cart_service.CartTotalError):
-        return HTTPException(status_code=422, detail=str(exc))
-    if isinstance(exc, customer_service.InactiveCustomerError):
-        return HTTPException(status_code=403, detail="Forbidden")
-    if isinstance(exc, (catalog.MenuItemUnavailableError, cart_service.RestaurantConflictError)):
-        return HTTPException(status_code=409, detail=str(exc))
-    return HTTPException(status_code=404, detail=str(exc))
-
-
 @router.get(
     "/customers/{customer_id}/cart", response_model=CartRead, dependencies=CART_OWNER,
     summary="Retrieve the active cart",
@@ -50,11 +40,7 @@ def _http_error(exc: Exception) -> HTTPException:
     responses=CART_ERRORS,
 )
 def get_cart(customer_id: CustomerId):
-    try:
-        return cart_service.get_cart(customer_id)
-    except (cart_service.CartNotFoundError, customer_service.CustomerNotFoundError,
-            customer_service.InactiveCustomerError) as exc:
-        raise _http_error(exc) from exc
+    return cart_service.get_cart(customer_id)
 
 
 @router.post(
@@ -69,10 +55,7 @@ def get_cart(customer_id: CustomerId):
                **CART_ERRORS},
 )
 def create_cart(customer_id: CustomerId, response: Response):
-    try:
-        cart, created = cart_service.get_or_create_cart(customer_id)
-    except (customer_service.CustomerNotFoundError, customer_service.InactiveCustomerError) as exc:
-        raise _http_error(exc) from exc
+    cart, created = cart_service.get_or_create_cart(customer_id)
     if not created:
         response.status_code = 200
     return cart
@@ -95,21 +78,13 @@ def create_cart(customer_id: CustomerId, response: Response):
     },
 )
 def add_cart_item(customer_id: CustomerId, item: CartItemAdd):
-    try:
-        return cart_service.add_item(customer_id, item)
-    except (cart_service.CartNotFoundError, catalog.MenuItemNotFoundError,
-            catalog.MenuItemUnavailableError, cart_service.RestaurantConflictError, cart_service.CartTotalError,
-            customer_service.CustomerNotFoundError, customer_service.InactiveCustomerError) as exc:
-        raise _http_error(exc) from exc
+    return cart_service.add_item(customer_id, item)
 
 
 EDIT_ERRORS = {
     **CART_ERRORS,
     404: {"model": ErrorResponse, "description": "Cart not found, or the cart has no item with this product ID."},
 }
-EDIT_FAILURES = (cart_service.CartNotFoundError, cart_service.CartItemNotFoundError,
-                 cart_service.CartTotalError, customer_service.CustomerNotFoundError,
-                 customer_service.InactiveCustomerError)
 
 
 @router.patch(
@@ -123,10 +98,7 @@ EDIT_FAILURES = (cart_service.CartNotFoundError, cart_service.CartItemNotFoundEr
     responses={**EDIT_ERRORS, 422: CART_TOTAL_RESPONSE},
 )
 def update_cart_item(customer_id: CustomerId, product_id: ProductId, update: CartItemUpdate):
-    try:
-        return cart_service.update_item(customer_id, product_id, update)
-    except EDIT_FAILURES as exc:
-        raise _http_error(exc) from exc
+    return cart_service.update_item(customer_id, product_id, update)
 
 
 @router.delete(
@@ -139,10 +111,7 @@ def update_cart_item(customer_id: CustomerId, product_id: ProductId, update: Car
     responses=EDIT_ERRORS,
 )
 def remove_cart_item(customer_id: CustomerId, product_id: ProductId):
-    try:
-        return cart_service.remove_item(customer_id, product_id)
-    except EDIT_FAILURES as exc:
-        raise _http_error(exc) from exc
+    return cart_service.remove_item(customer_id, product_id)
 
 
 @router.delete(
@@ -155,7 +124,4 @@ def remove_cart_item(customer_id: CustomerId, product_id: ProductId):
     responses={**CART_ERRORS, 404: {"model": ErrorResponse, "description": "Cart not found."}},
 )
 def clear_cart(customer_id: CustomerId):
-    try:
-        return cart_service.clear_cart(customer_id)
-    except EDIT_FAILURES as exc:
-        raise _http_error(exc) from exc
+    return cart_service.clear_cart(customer_id)
