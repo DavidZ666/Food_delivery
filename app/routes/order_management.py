@@ -1,4 +1,4 @@
-"""Management order reads and progression; business rules live in the services."""
+"""Management order reads, progression and cancellation; business rules live in the services."""
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Path, Query
@@ -25,6 +25,10 @@ ORDER_EXAMPLE = {
         {"status": "placed", "at": "2026-12-02T06:00:00Z"},
         {"status": "preparing", "at": "2026-12-02T06:01:00Z"},
     ],
+}
+CANCELLED_EXAMPLE = {
+    **ORDER_EXAMPLE, "status": "cancelled",
+    "status_history": [*ORDER_EXAMPLE["status_history"], {"status": "cancelled", "at": "2026-12-02T06:05:00Z"}],
 }
 COMMON_ERRORS = {
     401: {"model": ErrorResponse, **json_response(
@@ -97,3 +101,24 @@ def advance_order(
     })],
 ):
     return order_service.advance_order(order_id, payload.status)
+
+
+@router.post(
+    "/orders/{order_id}/cancel", response_model=Order, dependencies=MANAGEMENT,
+    summary="Cancel an order for management",
+    description=(
+        "Cancel a placed or preparing order and append a timestamped cancelled history entry in one atomic "
+        "update. No request body. Orders that are ready_for_pickup (including any with an active delivery), "
+        "out_for_delivery, delivered or already cancelled return 409 without writing. Only active restaurant "
+        "owners and administrators may cancel through this route."
+    ),
+    responses={
+        200: json_response(CANCELLED_EXAMPLE), **COMMON_ERRORS, 404: NOT_FOUND,
+        409: {"model": ErrorResponse, **json_response(
+            {"detail": "Cannot change order status from ready_for_pickup to cancelled"},
+            "The order is past preparing or already terminal; storage is unchanged.")},
+    },
+    openapi_extra=VALIDATION,
+)
+def cancel_order(order_id: OrderId):
+    return order_service.cancel_order_for_management(order_id)

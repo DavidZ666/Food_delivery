@@ -1,5 +1,27 @@
 # AI Use and Provenance
 
+## M3 order cancellation endpoints (#144)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED; AI tool: Claude Code (Claude Opus 5.5).
+- Artifacts: `POST /customers/{customer_id}/orders/{order_id}/cancel` in
+  `app/routes/orders.py`, `POST /orders/{order_id}/cancel` in
+  `app/routes/order_management.py`, `cancel_order_for_customer` and
+  `cancel_order_for_management` in `app/services/order_service.py`,
+  `tests/test_order_cancellation.py`, and the "Order cancellation (#144)"
+  section of `docs/API_CONTRACT.md`.
+- Purpose and influence: let a customer cancel their own `placed` order and
+  management cancel `placed` or `preparing` orders through the #140 lifecycle
+  table, checked and written in one `orders.json` transaction. Another
+  customer's order returns the same 404 as reading it.
+- Validation: the new test file was written first and failed before the routes
+  existed (`45 failed`, unregistered routes returned 404). After the change
+  `tests/test_order_cancellation.py` passed 47 tests, the full strict Python
+  suite passed 1393 tests and Node passed 108 frontend tests. A separate Claude
+  Code review agent reran the suite and reported no high-confidence issues.
+  Data-file and diff whitespace checks passed.
+- Reference: [issue #144](https://github.com/DavidZ666/Food_delivery/issues/144).
+
 ## M3 delivery-history guard and post-merge review fixes (#146, #149)
 
 - Student: Zihan Tao (GitHub `freesialuo`).
