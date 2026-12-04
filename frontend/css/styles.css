@@ -335,6 +335,14 @@ details legend { font-size: var(--step-0); color: var(--muted); font-weight: 600
 #orders-list h2 { font-size: var(--step-1); margin-bottom: var(--space-1); }
 #orders-list p { color: var(--muted); margin: 0; }
 
+/* Management order board (#142) */
+.board-filter { max-width: 20rem; }
+#board-list { list-style: none; padding: 0; margin: var(--space-3) 0 0; }
+#board-list h2 { font-size: var(--step-1); margin-bottom: var(--space-1); }
+#board-list p { margin: 0 0 var(--space-1); color: var(--muted); }
+#board-list .board-state { color: var(--ink); font-weight: 700; }
+#board-list .actions { margin: var(--space-2) 0 0; }
+
 /* Narrow screens */
 @media (max-width: 40rem) {
   #restaurant-search { grid-template-columns: minmax(0, 1fr); }

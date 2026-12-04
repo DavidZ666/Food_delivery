@@ -4,6 +4,7 @@ import { customerToValues, toProfileUpdatePayload, validateProfile } from "./acc
 import { createFormUi } from "./form-ui.js";
 import { fieldErrorsFromDetail } from "./restaurant-form.js";
 import { clearSession, getCustomer, getToken, saveCustomer } from "./session.js";
+import { staffLinks } from "./staff-links.js";
 
 const signedOut = document.querySelector("#signed-out");
 const account = document.querySelector("#account");
@@ -11,6 +12,7 @@ const pageStatus = document.querySelector("#account-status");
 const form = document.querySelector("#profile-form");
 const saveButton = form.querySelector("button[type=submit]");
 const deactivateButton = document.querySelector("#deactivate");
+const staffTools = document.querySelector("#staff-tools");
 const ui = createFormUi(form, document.querySelector("#form-status"));
 
 // last version we got from the API, used to figure out what changed
@@ -96,6 +98,21 @@ function showCustomer(customer) {
   for (const [name, value] of Object.entries(customerToValues(customer))) {
     form.elements.namedItem(name).value = value;
   }
+  showStaffLinks(customer.role);
+}
+
+// links to the staff pages this role may open (#142)
+function showStaffLinks(role) {
+  const links = staffLinks(role).map(({ href, label }) => {
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = href;
+    link.textContent = label;
+    item.append(link);
+    return item;
+  });
+  document.querySelector("#staff-links").replaceChildren(...links);
+  staffTools.hidden = links.length === 0;
 }
 
 // 401 and 403 mean this session can no longer use the account
