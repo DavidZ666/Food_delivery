@@ -30,6 +30,24 @@ test("isOrder accepts a backend order", () => {
   assert.equal(isOrder(order), true);
 });
 
+test("isOrder accepts an M3 order with snapshot, history and delivery fields", () => {
+  const m3 = {
+    ...order,
+    status: "out_for_delivery",
+    restaurant_name: "Testaurant",
+    status_history: [
+      { status: "placed", at: "2026-11-20T23:32:36.123456Z" },
+      { status: "preparing", at: "2026-11-20T23:40:00Z" },
+      { status: "ready_for_pickup", at: "2026-11-20T23:50:00Z" },
+      { status: "out_for_delivery", at: "2026-11-21T00:05:00Z" },
+    ],
+    delivery: { delivery_id: 1, status: "picked_up", driver_name: "Dana Driver" },
+  };
+  assert.equal(isOrder(m3), true);
+  // orders placed before the name snapshot have no restaurant name
+  assert.equal(isOrder({ ...m3, restaurant_name: null, delivery: null }), true);
+});
+
 for (const [name, broken] of [
   ["null", null],
   ["missing id", { ...order, order_id: undefined }],

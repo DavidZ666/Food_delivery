@@ -23,6 +23,5 @@ def sign_in(credentials: LoginRequest):
     try:
         return customer_service.sign_in(credentials)
     except customer_service.InvalidCredentialsError as exc:
+        # Kept explicit: a 401 must carry the bearer challenge header, which domain errors do not set.
         raise HTTPException(status_code=401, detail=str(exc), headers={"WWW-Authenticate": "Bearer"}) from exc
-    except customer_service.InactiveCustomerError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc

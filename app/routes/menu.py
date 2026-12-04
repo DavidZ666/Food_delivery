@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Path, Response, status
+from fastapi import APIRouter, Body, Depends, Path, Response, status
 
 from app.core.api_contract import (
     ITEM_CREATE, ITEM_READ, ITEM_PATCH, MANAGEMENT_AUTH, STORAGE_FAILURE,
@@ -27,10 +27,7 @@ ProductId = Annotated[int, Path(description="Stored product ID belonging to this
     openapi_extra=validation_example(),
 )
 def list_menu(restaurant_id: RestaurantId):
-    try:
-        return menu_service.list_menu(restaurant_id)
-    except menu_service.RestaurantNotFound:
-        raise HTTPException(status_code=404, detail="Restaurant not found") from None
+    return menu_service.list_menu(restaurant_id)
 
 
 @router.get(
@@ -44,12 +41,7 @@ def list_menu(restaurant_id: RestaurantId):
     openapi_extra=validation_example(),
 )
 def get_menu_item(restaurant_id: RestaurantId, product_id: ProductId):
-    try:
-        return menu_service.get_menu_item(restaurant_id, product_id)
-    except menu_service.RestaurantNotFound:
-        raise HTTPException(status_code=404, detail="Restaurant not found") from None
-    except menu_service.MenuItemNotFound:
-        raise HTTPException(status_code=404, detail="Menu item not found") from None
+    return menu_service.get_menu_item(restaurant_id, product_id)
 
 @router.post(
     "/restaurants/{restaurant_id}/menu",
@@ -69,10 +61,7 @@ def get_menu_item(restaurant_id: RestaurantId, product_id: ProductId):
 def create_menu_item(restaurant_id: RestaurantId, body: Annotated[MenuItemCreate, Body(
     openapi_examples={"create": {"summary": "Create a menu item", "value": ITEM_CREATE}}
 )]):
-    try:
-        return menu_service.create_menu_item(restaurant_id, body.model_dump())
-    except menu_service.RestaurantNotFound:
-        raise HTTPException(status_code=404, detail="Restaurant not found") from None
+    return menu_service.create_menu_item(restaurant_id, body.model_dump())
 
 
 @router.patch(
@@ -94,12 +83,7 @@ def update_menu_item(restaurant_id: RestaurantId, product_id: ProductId, body: A
                       "noop": {"summary": "Keep all values unchanged", "value": {}}}
 )]):
     changes = body.model_dump(exclude_unset=True)
-    try:
-        return menu_service.update_menu_item(restaurant_id, product_id, changes)
-    except menu_service.RestaurantNotFound:
-        raise HTTPException(status_code=404, detail="Restaurant not found") from None
-    except menu_service.MenuItemNotFound:
-        raise HTTPException(status_code=404, detail="Menu item not found") from None
+    return menu_service.update_menu_item(restaurant_id, product_id, changes)
 
 
 @router.delete(
@@ -115,10 +99,5 @@ def update_menu_item(restaurant_id: RestaurantId, product_id: ProductId, body: A
     openapi_extra=validation_example(),
 )
 def delete_menu_item(restaurant_id: RestaurantId, product_id: ProductId):
-    try:
-        menu_service.delete_menu_item(restaurant_id, product_id)
-    except menu_service.RestaurantNotFound:
-        raise HTTPException(status_code=404, detail="Restaurant not found") from None
-    except menu_service.MenuItemNotFound:
-        raise HTTPException(status_code=404, detail="Menu item not found") from None
+    menu_service.delete_menu_item(restaurant_id, product_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

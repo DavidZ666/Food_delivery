@@ -835,6 +835,7 @@ reads and no writes from repository mutations:
 | Picked up | The containing order is `out_for_delivery`. |
 | Order out for delivery | Exactly one embedded delivery is `picked_up`. |
 | Order delivered | Its highest-ID delivery is `delivered`. |
+| Delivered delivery | The containing order is `delivered` (#153). |
 | Derived summary | Stored records must not contain the public `delivery` key. |
 
 `create_delivery(order_id, check)` validates storage, finds the order, runs the
@@ -901,3 +902,207 @@ transition; `order_service.cancel_order_for_management(order_id)` applies the
 `management` transition. Refunds and cancellation reasons are out of scope.
 
 Verification: `python -m pytest tests/test_order_cancellation.py -q`.
+
+## Delivery dispatch API (#151)
+
+Administrators create deliveries and assign drivers; drivers read their own
+deliveries. Routes are tagged `Deliveries` and return the `Delivery` read model
+from #150. Restaurant name and delivery address come from the order's checkout
+snapshot; `driver_name` is copied from the driver's profile at assignment and
+is not updated by later profile changes. Creating or assigning a delivery never
+changes the order: it stays `ready_for_pickup` until pickup (#153).
+
+| Method and path | Role | Success | Specific errors |
+| --- | --- | --- | --- |
+| `POST /orders/{order_id}/deliveries` | admin | 201 `Delivery` (`pending`, no driver) | 404 `Order not found`; 409 `Order is not ready for pickup` / `Order already has an active delivery` |
+| `GET /deliveries?status=` | admin | 200 `Delivery[]`, ascending `delivery_id` | 422 unknown status |
+| `GET /deliveries/{delivery_id}` | driver or admin | 200 `Delivery` | 403 driver not assigned to it; 404 `Delivery not found` |
+| `PUT /deliveries/{delivery_id}/driver` | admin | 200 `Delivery` (`assigned`) | 404 `Delivery not found` / `Driver not found`; 409 `Account is not an active driver` / `Delivery can no longer be assigned` |
+| `GET /drivers` | admin | 200 `DriverRead[]`, active drivers, ascending `id` | none |
+| `GET /drivers/me/deliveries` | driver | 200 `Delivery[]` assigned to the caller, ascending `delivery_id` | none |
+
+`DriverAssignment` is `{"driver_id": <positive int>}`; unknown fields are
+rejected. `DriverRead` is `{"id", "name", "phone"}` only; email, address, role,
+account state and the password hash are never returned.
+
+```json
+{"driver_id":4}
+```
+
+- **Create.** Only a `ready_for_pickup` order is eligible; every other status
+  returns 409 `Order is not ready for pickup`. A ready order with a `pending` or
+  `assigned` delivery returns 409 `Order already has an active delivery`. A
+  cancelled earlier delivery does not block a new one, which gets the next
+  global `delivery_id`. The check, ID allocation and write share one order-file
+  transaction (`order_repo.create_delivery`).
+- **Assign.** The account is loaded first: unknown ID returns 404 `Driver not
+  found`; an inactive account or any role other than `driver` returns 409
+  `Account is not an active driver`. Then, inside one transaction, a `pending`
+  or `assigned` delivery gets `driver_id`, `driver_name`, `status: "assigned"`
+  and an appended `assigned` history entry. Reassignment replaces the driver and
+  appends another `assigned` entry. `picked_up`, `delivered` and `cancelled`
+  deliveries return 409 `Delivery can no longer be assigned`.
+- **Reads.** An unknown delivery ID returns 404 to admins and drivers alike. A
+  driver may read only a delivery whose current `driver_id` is theirs (otherwise
+  403 `Forbidden`), and `GET /drivers/me/deliveries` lists those in every
+  status. After reassignment the previous driver loses access. No matches
+  returns `200 []`.
+- **Customer view.** `GET /customers/{customer_id}/orders/{order_id}` shows the
+  derived `delivery` summary (`delivery_id`, `status`, `driver_name`) as soon as
+  a delivery exists and after assignment.
+
+| Code | Condition and response |
+| --- | --- |
+| 401 | Missing/invalid/expired credentials: `{"detail":"Invalid credentials"}`. |
+| 403 | Inactive account or wrong role (customers and restaurant owners on all six routes, drivers on the four admin routes, admins on `/drivers/me/deliveries`), or a driver reading another driver's delivery: `{"detail":"Forbidden"}`. |
+| 404 | Unknown order, delivery or driver account, as listed above; storage unchanged. |
+| 409 | Ineligible order, active delivery, non-driver account or non-assignable delivery; storage unchanged. |
+| 422 | Invalid path ID, status filter or assignment body: validation errors in a `detail` array; storage unchanged. |
+| 500 | Storage read/validation/write failure: plain-text `Internal Server Error`; files unchanged. |
+
+Guards run before validation (`401 → 403 → 422 → 404/409 → 500`).
+`GET /drivers` and `GET /drivers/me/deliveries` take no parameters or body, so
+they document no 422.
+
+Verification: `python -m pytest tests/test_delivery_dispatch.py -q` covers
+creation eligibility, listing and filters, assignment and reassignment, driver
+scoping, the driver-name snapshot in the customer view, the role matrix with
+guard precedence, path/body validation, injected write failures and corrupt
+storage, and the executable Swagger assignment example.
+
+## Delivery progress and cancellation (#153)
+
+The assigned driver or an administrator picks up and completes a delivery;
+administrators cancel one before pickup. Both routes are tagged `Deliveries`,
+return the #150 `Delivery` read model and change the delivery and its order in
+one `order_repo.update_delivery` write, so the two can never disagree on disk.
+
+| Method and path | Role | Body | Success | Specific errors |
+| --- | --- | --- | --- | --- |
+| `POST /deliveries/{delivery_id}/status` | driver (assigned) or admin | `DeliveryStatusUpdate` | 200 `Delivery` | 403 other driver; 404 `Delivery not found`; 409 `Cannot change delivery status from X to Y` |
+| `POST /deliveries/{delivery_id}/cancel` | admin | none | 200 `Delivery` (`cancelled`) | 404 `Delivery not found`; 409 `Delivery can no longer be cancelled` |
+
+`DeliveryStatusUpdate` has exactly one required field, `status`: `picked_up` or
+`delivered`; unknown fields and every other value are rejected with 422.
+
+```json
+{"status":"picked_up"}
+```
+
+| Delivery step | Order step (same write, same timestamp) |
+| --- | --- |
+| `assigned → picked_up` | `ready_for_pickup → out_for_delivery` |
+| `picked_up → delivered` | `out_for_delivery → delivered` |
+| `pending`/`assigned → cancelled` | unchanged (`ready_for_pickup`) |
+
+- **Progress.** Both histories gain one entry; the order transition uses the
+  #140 lifecycle table with actor `delivery`, and only `status` and
+  `status_history` of the order change. `pending → picked_up` (a driver is
+  required first), `assigned → delivered`, repeated steps, and any step on a
+  `delivered` or `cancelled` delivery return 409 and write nothing.
+- **Ownership.** Inside the transaction, a driver whose ID is not the
+  delivery's current `driver_id` (another driver's, a reassigned or an
+  unassigned delivery) gets 403 `Forbidden`. This check precedes the
+  transition check, so a foreign driver never learns the delivery's state
+  through a 409. An unknown delivery ID is still 404 for every driver or admin.
+  Administrators may act on any delivery.
+- **Cancel.** Only `pending` and `assigned` deliveries can be cancelled; the
+  driver snapshot is kept for history. The order stays `ready_for_pickup` with
+  an unchanged history, so `POST /orders/{order_id}/deliveries` can create a new
+  delivery (next global ID) that is then assigned and completed as usual. The
+  customer's `delivery` summary shows the cancelled delivery until then.
+  Drivers cannot cancel, even their own delivery.
+- **Customer view.** `GET /customers/{customer_id}/orders/{order_id}` shows the
+  new order status and the `delivery` summary (`picked_up`, then `delivered`)
+  immediately.
+
+| Code | Condition and response |
+| --- | --- |
+| 401 | Missing/invalid/expired credentials: `{"detail":"Invalid credentials"}`. |
+| 403 | Inactive account or wrong role (customers and restaurant owners on both routes, drivers on cancel), or a driver acting on a delivery not assigned to them: `{"detail":"Forbidden"}`. |
+| 404 | Unknown delivery ID: `{"detail":"Delivery not found"}`; storage unchanged. |
+| 409 | Invalid delivery step or non-cancellable delivery, as listed above; storage unchanged. |
+| 422 | Invalid path ID or status body: validation errors in a `detail` array; storage unchanged. |
+| 500 | Storage read/validation/write failure: plain-text `Internal Server Error`; files unchanged. |
+
+Guards run before validation (`401 → 403 → 422 → 404 → 403 (ownership) → 409 → 500`).
+Storage additionally rejects a `delivered` delivery inside an order that is
+not `delivered` (see the #150 storage table).
+
+Verification: `python -m pytest tests/test_delivery_progress.py -q` covers the
+full pickup and completion path with both histories and the customer view,
+every invalid step, driver ownership and admin override, cancellation with
+re-dispatch and completion, the role matrix with guard precedence, path/body
+validation, injected `os.replace` failures (500, files byte-for-byte
+unchanged), and the executable Swagger status examples.
+
+## M3 reports (#157)
+
+All three report operations are read-only `GET` requests that require an active
+`admin` bearer session. Every request recomputes the figures from the stored
+order snapshots in `orders.json` (one read, no cached aggregates, no writes). The
+live menu and restaurant records are never consulted, so later renames, price
+changes and menu-item deletions do not change past figures. Empty data returns
+`200` with `[]` (or zero counts), never `404`.
+
+`GET /reports/revenue-by-restaurant` returns `RestaurantRevenue[]`:
+
+- Only `delivered` orders count; `cancelled` and in-progress orders never do.
+- One row per restaurant with at least one delivered order (`delivered_orders`
+  is the number counted). `revenue` is the sum of the stored order `total`
+  values, summed in cents and returned as a 2-decimal number.
+- Sorted by `revenue` descending; ties by ascending `restaurant_id`.
+- `restaurant_name` is the `restaurant_name` snapshot of that restaurant's
+  newest (highest `order_id`) order of any status that has one, so a later
+  rename shows once a newer order exists; a restaurant with only legacy orders
+  (no snapshot) is labelled `"Restaurant #<restaurant_id>"`.
+
+```json
+[{"restaurant_id":102,"restaurant_name":"McTest","delivered_orders":1,"revenue":12.1},
+ {"restaurant_id":101,"restaurant_name":"Testaurant","delivered_orders":2,"revenue":11.25}]
+```
+
+`GET /reports/top-menu-items?limit=10` returns `MenuItemPopularity[]`:
+
+- Every non-cancelled order counts (any status except `cancelled`).
+- Grouped by `product_id`: `quantity` is the summed item quantity and
+  `order_count` the number of orders containing the item.
+- Sorted by `quantity` descending; ties by ascending `product_id`. The first
+  `limit` rows are returned. `limit` is an integer from 1 to 100 (default 10);
+  `0`, `101`, `abc` or other non-integers return 422.
+- `name` is the item-name snapshot from the newest (highest `order_id`) order
+  of any status containing the item, so a deleted menu item is still reported
+  under the name customers bought it as.
+
+```json
+[{"product_id":1,"name":"Taco","quantity":5,"order_count":2},
+ {"product_id":3,"name":"Bowl","quantity":2,"order_count":1},
+ {"product_id":2,"name":"Soda","quantity":2,"order_count":2}]
+```
+
+`GET /reports/order-status-counts` returns `OrderStatusCount[]`: exactly one
+row per order status in lifecycle order (`placed`, `preparing`,
+`ready_for_pickup`, `out_for_delivery`, `delivered`, `cancelled`), with `count`
+`0` when no order has that status.
+
+```json
+[{"status":"placed","count":1},{"status":"preparing","count":1},
+ {"status":"ready_for_pickup","count":0},{"status":"out_for_delivery","count":0},
+ {"status":"delivered","count":3},{"status":"cancelled","count":1}]
+```
+
+| Code | Condition and response |
+| --- | --- |
+| 200 | Report rows as above; `[]` (or all-zero counts) when nothing qualifies. |
+| 401 | Missing/invalid/expired credentials: `{"detail":"Invalid credentials"}`. |
+| 403 | Inactive account, or customer, restaurant owner or driver: `{"detail":"Forbidden"}`. |
+| 422 | `top-menu-items` only: `limit` outside 1-100 or not an integer; `detail` array. |
+| 500 | Missing, corrupt or invalid `orders.json`: plain-text `Internal Server Error`; nothing is written. |
+
+The admin guard runs before `limit` validation (`401 → 403 → 422 → 500`).
+
+Verification: `python -m pytest tests/test_report_service.py tests/test_reports_api.py -q`
+covers the pure calculations (delivered vs cancelled vs in-progress, revenue and
+quantity ties, renamed restaurants, deleted items, legacy orders, cent-exact
+sums, empty input), the role matrix, `limit` validation, byte-for-byte unchanged
+storage after report requests, storage failures, and the OpenAPI metadata.
