@@ -47,15 +47,17 @@ export const test = base.extend({
       "customers.json",
       "carts.json",
       "orders.json",
+      "product_ids.json",
     ];
 
     const originals = await Promise.all(
       filenames.map((name) => readOptional(join(root, "data", name)))
     );
 
-    // Keep existing restaurant/menu fixtures for the older browser tests.
+    // Browser tests use their own restaurant/menu fixtures, independent of the
+    // committed demo data in data/ (#171).
     for (const name of ["restaurants.json", "products.json"]) {
-      await copyFile(join(root, "data", name), join(directory, name));
+      await copyFile(join(root, "tests", "browser", "data", name), join(directory, name));
     }
 
     // Every test starts with isolated customer/cart/order storage.
