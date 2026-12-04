@@ -901,3 +901,70 @@ transition; `order_service.cancel_order_for_management(order_id)` applies the
 `management` transition. Refunds and cancellation reasons are out of scope.
 
 Verification: `python -m pytest tests/test_order_cancellation.py -q`.
+
+## Delivery dispatch API (#151)
+
+Administrators create deliveries and assign drivers; drivers read their own
+deliveries. Routes are tagged `Deliveries` and return the `Delivery` read model
+from #150. Restaurant name and delivery address come from the order's checkout
+snapshot; `driver_name` is copied from the driver's profile at assignment and
+is not updated by later profile changes. Creating or assigning a delivery never
+changes the order: it stays `ready_for_pickup` until pickup (#153).
+
+| Method and path | Role | Success | Specific errors |
+| --- | --- | --- | --- |
+| `POST /orders/{order_id}/deliveries` | admin | 201 `Delivery` (`pending`, no driver) | 404 `Order not found`; 409 `Order is not ready for pickup` / `Order already has an active delivery` |
+| `GET /deliveries?status=` | admin | 200 `Delivery[]`, ascending `delivery_id` | 422 unknown status |
+| `GET /deliveries/{delivery_id}` | driver or admin | 200 `Delivery` | 403 driver not assigned to it; 404 `Delivery not found` |
+| `PUT /deliveries/{delivery_id}/driver` | admin | 200 `Delivery` (`assigned`) | 404 `Delivery not found` / `Driver not found`; 409 `Account is not an active driver` / `Delivery can no longer be assigned` |
+| `GET /drivers` | admin | 200 `DriverRead[]`, active drivers, ascending `id` | none |
+| `GET /drivers/me/deliveries` | driver | 200 `Delivery[]` assigned to the caller, ascending `delivery_id` | none |
+
+`DriverAssignment` is `{"driver_id": <positive int>}`; unknown fields are
+rejected. `DriverRead` is `{"id", "name", "phone"}` only; email, address, role,
+account state and the password hash are never returned.
+
+```json
+{"driver_id":4}
+```
+
+- **Create.** Only a `ready_for_pickup` order is eligible; every other status
+  returns 409 `Order is not ready for pickup`. A ready order with a `pending` or
+  `assigned` delivery returns 409 `Order already has an active delivery`. A
+  cancelled earlier delivery does not block a new one, which gets the next
+  global `delivery_id`. The check, ID allocation and write share one order-file
+  transaction (`order_repo.create_delivery`).
+- **Assign.** The account is loaded first: unknown ID returns 404 `Driver not
+  found`; an inactive account or any role other than `driver` returns 409
+  `Account is not an active driver`. Then, inside one transaction, a `pending`
+  or `assigned` delivery gets `driver_id`, `driver_name`, `status: "assigned"`
+  and an appended `assigned` history entry. Reassignment replaces the driver and
+  appends another `assigned` entry. `picked_up`, `delivered` and `cancelled`
+  deliveries return 409 `Delivery can no longer be assigned`.
+- **Reads.** An unknown delivery ID returns 404 to admins and drivers alike. A
+  driver may read only a delivery whose current `driver_id` is theirs (otherwise
+  403 `Forbidden`), and `GET /drivers/me/deliveries` lists those in every
+  status. After reassignment the previous driver loses access. No matches
+  returns `200 []`.
+- **Customer view.** `GET /customers/{customer_id}/orders/{order_id}` shows the
+  derived `delivery` summary (`delivery_id`, `status`, `driver_name`) as soon as
+  a delivery exists and after assignment.
+
+| Code | Condition and response |
+| --- | --- |
+| 401 | Missing/invalid/expired credentials: `{"detail":"Invalid credentials"}`. |
+| 403 | Inactive account or wrong role (customers and restaurant owners on all six routes, drivers on the four admin routes, admins on `/drivers/me/deliveries`), or a driver reading another driver's delivery: `{"detail":"Forbidden"}`. |
+| 404 | Unknown order, delivery or driver account, as listed above; storage unchanged. |
+| 409 | Ineligible order, active delivery, non-driver account or non-assignable delivery; storage unchanged. |
+| 422 | Invalid path ID, status filter or assignment body: validation errors in a `detail` array; storage unchanged. |
+| 500 | Storage read/validation/write failure: plain-text `Internal Server Error`; files unchanged. |
+
+Guards run before validation (`401 → 403 → 422 → 404/409 → 500`).
+`GET /drivers` and `GET /drivers/me/deliveries` take no parameters or body, so
+they document no 422.
+
+Verification: `python -m pytest tests/test_delivery_dispatch.py -q` covers
+creation eligibility, listing and filters, assignment and reassignment, driver
+scoping, the driver-name snapshot in the customer view, the role matrix with
+guard precedence, path/body validation, injected write failures and corrupt
+storage, and the executable Swagger assignment example.

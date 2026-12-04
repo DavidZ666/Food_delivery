@@ -65,3 +65,21 @@ class DeliverySummary(BaseModel):
     delivery_id: int
     status: DeliveryStatus
     driver_name: str | None
+
+
+class DriverAssignment(BaseModel):
+    """Body of PUT /deliveries/{delivery_id}/driver (#151)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    driver_id: PositiveId
+
+
+class DriverRead(BaseModel):
+    """Public driver listing: never the email, address, role state or password hash."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    name: str
+    phone: str
