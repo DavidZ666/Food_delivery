@@ -1282,3 +1282,29 @@
   `npx playwright test` reported `28 passed`. `git diff --exit-code data/` and
   `git diff --check` passed.
 - Reference: [issue #145](https://github.com/DavidZ666/Food_delivery/issues/145).
+
+## Dispatch and driver delivery pages (#154)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: Claude Code (Claude Opus).
+- Artifacts: `frontend/dispatch.html`, `frontend/my-deliveries.html`,
+  `frontend/js/deliveries.js`, `frontend/js/delivery-cards.js`,
+  `frontend/js/dispatch.js`, `frontend/js/my-deliveries.js`,
+  `frontend/js/staff-links.js`, `frontend/css/styles.css`,
+  `tests/frontend/deliveries.test.mjs`, `tests/frontend/staff-links.test.mjs`,
+  `tests/test_frontend.py` and `tests/test_frontend_design.py`.
+- Purpose and influence: give administrators a page to create, assign,
+  reassign and cancel deliveries, and give drivers a page to mark their
+  deliveries picked up and delivered, with the account page linking each role
+  to its page.
+- Validation: `pytest tests -q --strict-config --strict-markers` reported
+  `1572 passed`. `node --test "tests/frontend/*.test.mjs"` reported
+  `# tests 168`, `# pass 168` and `# fail 0`. A manual browser check against
+  a scratch data directory covered creating, assigning, reassigning and
+  two-step cancelling as an admin, and picking up and delivering as a driver.
+  A stale create returned 409 and a delivery reassigned away from the driver
+  returned 403. Both errors were announced and the lists reloaded. The
+  dispatch page had no horizontal overflow at 320px. A clean-context review
+  approved the diff. `git diff --check` and `git diff --exit-code data/`
+  passed.
+- Reference: [issue #154](https://github.com/DavidZ666/Food_delivery/issues/154).
