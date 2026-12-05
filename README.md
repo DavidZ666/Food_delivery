@@ -106,6 +106,7 @@ Seeded orders, all placed by Jordan Repeat (`customer2`) for delivery to
   | Role | Staff tools link | Page |
   | --- | --- | --- |
   | `restaurant_owner`, `admin` | Order board | `/app/manage-orders.html` |
+  | `restaurant_owner`, `admin` | Manage Menu | `/app/manage-menu.html` |
   | `admin` | Dispatch | `/app/dispatch.html` |
   | `driver` | My deliveries | `/app/my-deliveries.html` |
   | `admin` | Reports | `/app/reports.html` |
@@ -113,8 +114,10 @@ Seeded orders, all placed by Jordan Repeat (`customer2`) for delivery to
 - Each browser tab keeps its own sign-in. Open one tab per role (type the
   address into a new tab; a duplicated tab copies the sign-in) and switch between
   them. The scenarios below call them the customer, owner, admin and driver tabs.
-- Changing a menu item's price or availability has no page in the web app. Use
-  `/docs` as the owner:
+- To change a menu item's price or availability, open **Manage Menu** as the
+  owner, choose the restaurant, click **Edit** on the item, change **Price** or
+  **Available for ordering**, and click **Save changes**. The same change can be
+  made through `/docs` as the owner:
   1. Open http://localhost:8080/docs, expand **POST /auth/login**, click
      **Try it out**, enter
      `{"email": "owner@bytebites.demo", "password": "bytebites-demo"}` and click
@@ -148,9 +151,9 @@ scenario lists the state it leaves behind.
    **Dana Driver (250-555-0105)** in the **Driver** list and click **Assign**.
    The status becomes "Driver assigned".
 4. **Driver tab:** sign in as `driver@bytebites.demo` and open
-   **My deliveries**. Under **Active**, click **Mark picked up** on Delivery #2
-   (Order #6 is now Out for delivery), then **Mark delivered**. The card moves to
-   **Past deliveries**.
+   **My deliveries**. Under **Active**, click **Mark picked up** on Delivery #2.
+   The card's status becomes "Picked up" (the customer now sees Order #6 as Out
+   for delivery). Click **Mark delivered**. The card moves to **Past deliveries**.
 5. **Customer tab:** open **Orders**, then **Order #6**. The status is
    Delivered, the history lists every step from Placed to Delivered, and the
    Delivery row reads "Delivered — Dana Driver".
@@ -171,21 +174,27 @@ with `driver2@bytebites.demo`.
 1. **Customer tab** (`customer@bytebites.demo`): open **Lakeside Pizza Co.**
    The Truffle Mushroom Pizza is listed as Unavailable and its button is
    disabled. Click **Add to cart** next to Margherita Pizza.
-2. **Owner, `/docs`:** PATCH `/restaurants/3/menu/5` (restaurant_id 3,
-   product_id 5) with the body `{"is_available": false}`.
+2. **Owner tab:** open **Manage Menu**, choose **Lakeside Pizza Co.**, click
+   **Edit** on Margherita Pizza, untick **Available for ordering** and click
+   **Save changes**. (In `/docs`: PATCH `/restaurants/3/menu/5` with
+   `{"is_available": false}`.)
 3. **Customer tab:** click **Check out**. The cart shows
    "Checkout failed: Menu item is unavailable. Your cart was not changed." The
    cart still holds the Margherita Pizza, and
    **Orders** shows no new order (Order #6 is still the newest).
-4. Clean up: PATCH the same item with `{"is_available": true}`, then click
-   **Clear cart** in the customer tab. A cart only holds items from one
-   restaurant, so it must be empty before scenario 3.
+4. Clean up: in the owner tab, edit Margherita Pizza again, tick
+   **Available for ordering** and click **Save changes**. In the customer tab,
+   open **Restaurants**, select **Lakeside Pizza Co.** and click **Clear cart**.
+   A cart only holds items from one restaurant, so it must be empty before
+   scenario 3.
 
 #### 3. Price change: checkout uses the current price
 
 1. **Customer tab:** open **McDonalds** and click **Add to cart** next to
    Medium Fries. The cart shows $3.49.
-2. **Owner, `/docs`:** PATCH `/restaurants/1/menu/2` with `{"price": 3.99}`.
+2. **Owner tab:** on **Manage Menu**, choose **McDonalds**, click **Edit** on
+   Medium Fries, set **Price** to `3.99` and click **Save changes**. (In
+   `/docs`: PATCH `/restaurants/1/menu/2` with `{"price": 3.99}`.)
 3. **Customer tab:** reload the page. The menu shows Medium Fries at $3.99.
    The cart line still shows $3.49, the price when the item was added, but
    checkout does not trust it. Click **Check out**. Order #7 is saved with Medium Fries at

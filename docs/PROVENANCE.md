@@ -1354,3 +1354,26 @@
   -d --no-build --pull never --wait`, `scripts/smoke_test.sh`) passed on the
   stack at #154; the later stack commits change no file copied into the images.
 - Reference: [issue #172](https://github.com/DavidZ666/Food_delivery/issues/172).
+
+## Menu management merge and README walkthrough fixes (#203, #172)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: Claude Code (Claude Opus).
+- Artifacts: merge of `main` into `menu-frontend` (`frontend/js/staff-links.js`,
+  `tests/test_frontend_design.py`, `tests/frontend/staff-links.test.mjs`) and
+  `README.md`.
+- Purpose and influence: keep both sides of the staff link list and the page
+  list when merging Trey's Manage Menu page with the Dispatch and My deliveries
+  pages, and update the staff link unit test to the combined list. In the README
+  walkthrough, add Manage Menu to the staff tools table, use it for the
+  availability and price changes in scenarios 2 and 3 (keeping the `/docs`
+  route as an alternative), say that the driver card reads "Picked up" while
+  the customer sees Out for delivery, and send the customer back to the
+  restaurant page before **Clear cart**.
+- Validation: on the merged tree, `node --test "tests/frontend/*.test.mjs"`
+  reported `# pass 183` and `# fail 0`. A Playwright script signed in as
+  `owner@bytebites.demo` on a copy of the demo data, used Manage Menu to make
+  Margherita Pizza unavailable and available again and to set Medium Fries to
+  $3.99, and the menu API returned the new values.
+- Reference: [PR #203](https://github.com/DavidZ666/Food_delivery/pull/203),
+  [issue #172](https://github.com/DavidZ666/Food_delivery/issues/172).
