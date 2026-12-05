@@ -28,7 +28,7 @@ def get_menu_item(restaurant_id: int, product_id: int):
         restaurant_id, product_id
     )
     if product is None:
-        raise MenuItemNotFound
+        raise MenuItemNotFound("Menu item not found")
     return product
 
 

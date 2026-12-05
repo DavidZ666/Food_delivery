@@ -1,0 +1,107 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manage Menu · ByteBites</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="module" src="js/manage-menu.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="site-header__inner">
+      <a class="brand" href="./">ByteBites</a>
+      <nav aria-label="Primary">
+        <a href="./">Restaurants</a>
+        <a href="create-restaurant.html">Create a restaurant</a>
+        <a href="edit-restaurant.html">Edit a restaurant</a>
+        <a href="orders.html">Orders</a>
+        <a href="account.html">Account</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <h1>Manage Menu</h1>
+    <p id="access-status" role="status" aria-live="polite">
+      Checking account permissions...
+    </p>
+
+    <section id="menu-management" hidden>
+      <div class="field">
+        <label for="restaurant-picker">Restaurant</label>
+        <select id="restaurant-picker" aria-describedby="picker-status">
+          <option value="">Choose a restaurant...</option>
+        </select>
+        <p id="picker-status" role="status" aria-live="polite"></p>
+      </div>
+
+      <section id="menu-section" aria-labelledby="menu-heading" hidden>
+        <h2 id="menu-heading">Current menu</h2>
+        <p id="menu-status" role="status" aria-live="polite"></p>
+        <ul id="menu-list"></ul>
+      </section>
+
+      <section id="item-form-section" aria-labelledby="item-form-heading" hidden>
+        <h2 id="item-form-heading">Add menu item</h2>
+        <p>Fields marked * are required.</p>
+
+        <form id="menu-item-form" novalidate>
+          <fieldset>
+            <legend>Menu item details</legend>
+
+            <div class="field">
+              <label for="field-name">Name <span aria-hidden="true">*</span></label>
+              <input id="field-name" name="name" type="text"
+                     required aria-describedby="error-name">
+              <p class="field-error" id="error-name" aria-live="polite"></p>
+            </div>
+
+            <div class="field">
+              <label for="field-description">Description</label>
+              <textarea id="field-description" name="description"
+                        rows="3" aria-describedby="error-description"></textarea>
+              <p class="field-error" id="error-description" aria-live="polite"></p>
+            </div>
+
+            <div class="field">
+              <label for="field-price">Price <span aria-hidden="true">*</span></label>
+              <input id="field-price" name="price" type="number"
+                     min="0.01" step="0.01" required
+                     aria-describedby="error-price">
+              <p class="field-error" id="error-price" aria-live="polite"></p>
+            </div>
+
+            <div class="field">
+              <label for="field-category">Category <span aria-hidden="true">*</span></label>
+              <input id="field-category" name="category" type="text"
+                     required aria-describedby="error-category">
+              <p class="field-error" id="error-category" aria-live="polite"></p>
+            </div>
+
+            <div class="field">
+              <label for="field-image">Image URL</label>
+              <input id="field-image" name="image" type="url"
+                     aria-describedby="error-image">
+              <p class="field-error" id="error-image" aria-live="polite"></p>
+            </div>
+
+            <div class="field">
+              <label>
+                <input type="checkbox" name="is_available" checked>
+                Available for ordering
+              </label>
+            </div>
+          </fieldset>
+
+          <button id="save-item" type="submit">Add menu item</button>
+          <button id="cancel-edit" type="button" hidden>Cancel editing</button>
+          <p id="form-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
