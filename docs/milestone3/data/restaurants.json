@@ -1,0 +1,68 @@
+[
+  {
+    "name": "McDonalds",
+    "cuisine": "Fast Food",
+    "location": {
+      "address": "123 Street St",
+      "city": "Kelowna",
+      "province": "BC",
+      "postal_code": "V1V 1V1"
+    },
+    "description": "Fast food restaurant serving burgers, fries, and more.",
+    "logo_url": "https://www.svgrepo.com/show/303106/mcdonald-s-15-logo.svg",
+    "hours": {
+      "monday": "07:00-23:00",
+      "tuesday": "07:00-23:00",
+      "wednesday": "07:00-23:00",
+      "thursday": "07:00-23:00",
+      "friday": "07:00-00:00",
+      "saturday": "07:00-00:00",
+      "sunday": "07:00-23:00"
+    },
+    "id": 1
+  },
+  {
+    "name": "KFC",
+    "cuisine": "Fried Chicken",
+    "location": {
+      "address": "1 Street St",
+      "city": "Kelowna",
+      "province": "BC",
+      "postal_code": "V1V 1V1"
+    },
+    "description": "Finger Lickin' good fried chicken and sides.",
+    "logo_url": "https://pngimg.com/uploads/kfc/kfc_PNG33.png",
+    "hours": {
+      "monday": "07:00-22:00",
+      "tuesday": "07:00-22:00",
+      "wednesday": "07:00-22:00",
+      "thursday": "07:00-22:00",
+      "friday": "07:00-22:00",
+      "saturday": "07:00-22:00",
+      "sunday": "07:00-22:00"
+    },
+    "id": 2
+  },
+  {
+    "name": "Lakeside Pizza Co.",
+    "cuisine": "Pizza",
+    "location": {
+      "address": "450 Lakeshore Rd",
+      "city": "Kelowna",
+      "province": "BC",
+      "postal_code": "V1V 1V1"
+    },
+    "description": "Wood-fired pizzas and sides made to order.",
+    "logo_url": null,
+    "hours": {
+      "monday": null,
+      "tuesday": "11:00-22:00",
+      "wednesday": "11:00-22:00",
+      "thursday": "11:00-22:00",
+      "friday": "11:00-23:00",
+      "saturday": "11:00-23:00",
+      "sunday": "12:00-21:00"
+    },
+    "id": 3
+  }
+]

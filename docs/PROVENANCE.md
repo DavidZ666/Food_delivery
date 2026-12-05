@@ -1332,3 +1332,31 @@
   `node --test "tests/frontend/*.test.mjs"` reported `# pass 183` and
   `# fail 0`. `git diff --exit-code data/` and `git diff --check` passed.
 - Reference: [issue #166](https://github.com/DavidZ666/Food_delivery/issues/166).
+
+## M3 release documentation and release artefacts (#172)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: Claude Code (Claude Opus).
+- Artifacts: `README.md`, `docs/milestones/M3.md`, `docs/milestone3/README.md`,
+  `docs/milestone3/data/*.json` (byte copies of `data/`) and
+  `tests/test_release_artifacts.py`.
+- Purpose and influence: add the "Run the M3 release with Docker" guide (load
+  the two archives, start Compose, demo accounts, walkthroughs of the five
+  specification scenarios, reset, roles and known limitations), the M3 evidence
+  index with the release procedure, and the `docs/milestone3/` data copies with
+  a test that keeps every copy byte-identical to its source. The demo accounts
+  table moved to the new section so it exists once.
+- Validation: `PYTHONWARNDEFAULTENCODING=1 .venv/bin/python -X utf8 -m pytest
+  tests -q --strict-config --strict-markers` reported `1838 passed`.
+  `node --test "tests/frontend/*.test.mjs"` reported `# pass 183` and
+  `# fail 0`. Every walkthrough step was replayed in order through the API
+  with FastAPI's TestClient on a temporary copy of `data/`; the order numbers,
+  error messages and report figures matched the README. Page names and button
+  labels were checked against `frontend/`. `cmp docker-compose.yml
+  docs/milestone3/docker-compose.yml`, `git diff --exit-code data/` and
+  `git diff --check` passed. On the complete M3 stack the Playwright suite
+  reported `30 passed`. The Docker release rehearsal (Colima, `linux/amd64`:
+  `scripts/build_release.sh`, `docker load` of both archives, `docker compose up
+  -d --no-build --pull never --wait`, `scripts/smoke_test.sh`) passed on the
+  stack at #154; the later stack commits change no file copied into the images.
+- Reference: [issue #172](https://github.com/DavidZ666/Food_delivery/issues/172).
