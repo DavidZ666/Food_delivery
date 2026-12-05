@@ -1216,18 +1216,3 @@
   change. `git diff --check` passed. The Docker rehearsal was not run locally
   (Colima was not running).
 - Reference: [issue #171](https://github.com/DavidZ666/Food_delivery/issues/171).
-
-
-## Customer order status and cancellation (#145)
-
-- Label: AI-GENERATED. Tool: OpenAI Codex.
-- Artifacts: customer order helpers, shared order view, orders page, checkout
-  confirmation, and associated Node/browser tests.
-- Purpose: show stored restaurant names, readable status/history and delivery
-  progress; add keyboard-accessible confirmed cancellation and stale-order recovery.
-- Validation: 1573 pytest tests passed with strict config/markers and UTF-8
-  warnings enabled (cache disabled); 163 Node tests and all 30 Chromium browser
-  tests passed, including real cancellation/restart and stale-state 409 recovery.
-  Stored-name checkout rendering and five delivery labels were verified.
-  `git diff --check` and `git diff --exit-code data/` passed; the removed live-name
-  helper has no remaining references in frontend or tests.

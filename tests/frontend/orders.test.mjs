@@ -4,9 +4,7 @@ import { ApiError } from "../../frontend/js/api.js";
 import {
   fetchOrder,
   fetchOrders,
-  canCustomerCancel,
-  cancelOrder,
-  historyEntries,
+  fetchRestaurantNames,
   isOrder,
   money,
   orderIdFrom,
@@ -25,7 +23,6 @@ const order = {
   subtotal: 17,
   total: 17,
   status: "placed",
-  status_history: [{ status: "placed", at: "2026-11-20T23:32:36.123456Z" }],
   created_at: "2026-11-20T23:32:36.123456Z",
 };
 
@@ -93,6 +90,21 @@ test("fetchOrder reads one order and passes API errors through", async () => {
   await assert.rejects(fetchOrder(7, 3, async () => ({ ...order, items: [] })), ApiError);
 });
 
+test("fetchRestaurantNames maps ids to names", async () => {
+  const names = await fetchRestaurantNames(async (path) => {
+    assert.equal(path, "/restaurants");
+    return [{ id: 101, name: "Testaurant" }, { id: 102, name: "McTest" }];
+  });
+  assert.deepEqual([...names], [[101, "Testaurant"], [102, "McTest"]]);
+});
+
+test("fetchRestaurantNames gives an empty map if restaurants can't load", async () => {
+  // names are just nice to have, the orders still show without them
+  const names = await fetchRestaurantNames(async () => { throw new ApiError("down"); });
+  assert.equal(names.size, 0);
+  assert.equal((await fetchRestaurantNames(async () => null)).size, 0);
+});
+
 test("orderIdFrom only accepts positive whole numbers", () => {
   assert.equal(orderIdFrom("?id=3"), 3);
   // no id means show the list
@@ -107,43 +119,3 @@ test("money and placedAt format for display only", () => {
   assert.equal(money(0.3), "$0.30");
   assert.equal(placedAt(order.created_at), "2026-11-20 23:32 UTC");
 });
-
-for (const value of ["preparing", "ready_for_pickup", "out_for_delivery", "delivered", "cancelled"]) {
-  test(`customer cannot cancel ${value}`, () => {
-    assert.equal(canCustomerCancel({ ...order, status: value }), false);
-  });
-}
-
-test("customer can cancel a placed order; request uses POST without a body", async () => {
-  assert.equal(canCustomerCancel(order), true);
-  const cancelled = { ...order, status: "cancelled" };
-  assert.equal(await cancelOrder(7, 3, async (path, options) => {
-    assert.equal(path, "/customers/7/orders/3/cancel");
-    assert.deepEqual(options, { method: "POST" });
-    return cancelled;
-  }), cancelled);
-  await assert.rejects(cancelOrder(7, 3, async () => ({})), ApiError);
-  const conflict = new ApiError("Cannot cancel", { status: 409 });
-  await assert.rejects(cancelOrder(7, 3, async () => { throw conflict; }), conflict);
-});
-
-test("historyEntries preserves timeline order and formats labels and dates", () => {
-  assert.deepEqual(historyEntries({ status_history: [
-    { status: "placed", at: "2026-11-20T23:32:36Z" },
-    { status: "ready_for_pickup", at: "2026-11-20T23:42:00Z" },
-  ] }), [
-    { label: "Placed", at: "2026-11-20 23:32 UTC" },
-    { label: "Ready for pickup", at: "2026-11-20 23:42 UTC" },
-  ]);
-});
-
-for (const fields of [
-  { status: "unknown" }, { status_history: null }, { status_history: undefined },
-  { status_history: [null] }, { status_history: [{ status: "placed", at: 42 }] },
-  { restaurant_name: 42 }, { delivery: [] }, { delivery: {} },
-  { delivery: { status: 42 } }, { delivery: { status: "assigned", driver_name: 42 } },
-]) {
-  test(`isOrder rejects invalid M3 fields ${JSON.stringify(fields)}`, () => {
-    assert.equal(isOrder({ ...order, ...fields }), false);
-  });
-}

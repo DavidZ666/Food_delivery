@@ -5,13 +5,11 @@ import { orderDetails } from "./order-view.js";
 import {
   fetchOrder,
   fetchOrders,
-  canCustomerCancel,
-  cancelOrder,
+  fetchRestaurantNames,
   money,
   orderIdFrom,
   placedAt,
 } from "./orders.js";
-import { statusLabel } from "./order-status.js";
 import { getCustomer, getToken } from "./session.js";
 
 const main = document.querySelector("#main");
@@ -28,10 +26,10 @@ function showStatus(message, isError = false) {
   status.dataset.kind = isError ? "error" : "info";
 }
 
-const restaurantLabel = (order) => order.restaurant_name ?? `Restaurant #${order.restaurant_id}`;
+const restaurantLabel = (names, id) => names.get(id) ?? `Restaurant #${id}`;
 
 async function showList(customerId) {
-  const orders = await fetchOrders(customerId);
+  const [orders, names] = await Promise.all([fetchOrders(customerId), fetchRestaurantNames()]);
   if (!orders.length) {
     empty.hidden = false;
     return;
@@ -48,9 +46,9 @@ async function showList(customerId) {
 
     const count = order.items.reduce((sum, item) => sum + item.quantity, 0);
     const summary = document.createElement("p");
-    summary.textContent = `${restaurantLabel(order)} · ` +
+    summary.textContent = `${restaurantLabel(names, order.restaurant_id)} · ` +
       `${count} ${count === 1 ? "item" : "items"} · ${money(order.total)} · ` +
-      `${statusLabel(order.status)} · placed ${placedAt(order.created_at)}`;
+      `placed ${placedAt(order.created_at)}`;
 
     row.append(title, summary);
     list.append(row);
@@ -63,67 +61,12 @@ async function showOne(customerId, orderId) {
   heading.textContent = `Order #${orderId}`;
   document.title = `Order #${orderId} · ByteBites`;
 
-  const order = await fetchOrder(customerId, orderId);
-  renderOrder(customerId, order);
-}
-
-function renderOrder(customerId, order) {
-  detail.replaceChildren(orderDetails(order));
+  const [order, names] = await Promise.all([
+    fetchOrder(customerId, orderId),
+    fetchRestaurantNames(),
+  ]);
+  detail.replaceChildren(orderDetails(order, restaurantLabel(names, order.restaurant_id)));
   detail.hidden = false;
-  // Other roles can read their own orders, but only customers can cancel here.
-  if (getCustomer()?.role !== "customer" || !canCustomerCancel(order)) return;
-  const actions = document.createElement("div");
-  const cancel = document.createElement("button");
-  cancel.type = "button";
-  cancel.textContent = "Cancel order";
-  const keep = document.createElement("button");
-  keep.type = "button";
-  keep.textContent = "Keep order";
-  keep.hidden = true;
-  let confirming = false;
-  let busy = false;
-  keep.addEventListener("click", () => {
-    if (busy) return;
-    confirming = false;
-    cancel.textContent = "Cancel order";
-    keep.hidden = true;
-    cancel.focus();
-  });
-  cancel.addEventListener("click", async () => {
-    if (busy) return;
-    if (!confirming) {
-      confirming = true;
-      cancel.textContent = "Confirm cancellation";
-      keep.hidden = false;
-      return;
-    }
-    busy = true;
-    cancel.disabled = keep.disabled = true;
-    showStatus("Cancelling order...");
-    try {
-      const updated = await cancelOrder(customerId, order.order_id);
-      renderOrder(customerId, updated);
-      showStatus(`Order #${order.order_id} cancelled.`);
-      heading.focus();
-    } catch (error) {
-      const message = error.message || "Could not cancel the order.";
-      showStatus(message, true);
-      if (error.status === 401) signIn.hidden = false;
-      // Never offer a second cancellation against a stale or uncertain order.
-      actions.remove();
-      if (error.status !== 401 && error.status !== 403) {
-        try {
-          await showOne(customerId, order.order_id);
-        } catch (refreshError) {
-          showStatus(`${message} Could not refresh the order. Reload the page to try again.`, true);
-          if (refreshError.status === 401) signIn.hidden = false;
-        }
-      }
-      heading.focus();
-    }
-  });
-  actions.append(cancel, keep);
-  detail.append(actions);
 }
 
 async function start() {
