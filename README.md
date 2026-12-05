@@ -70,6 +70,38 @@ python -m scripts.set_role ada@example.com driver
 
 The role is stored in `data/customers.json` and applies from the next request.
 
+### Demo accounts (demo only)
+
+> [!WARNING]
+> These credentials are **public demonstration values** shipped in `data/` and the
+> Docker image. Never reuse them for a real account or deployment.
+
+Every account uses the password `bytebites-demo`.
+
+| Role | Email | Starting state |
+| --- | --- | --- |
+| `customer` | `customer@bytebites.demo` | No orders, for the standard fulfilment scenario from scratch |
+| `customer` | `customer2@bytebites.demo` | One order in each of `placed`, `preparing`, `ready_for_pickup`, `delivered` and `cancelled` |
+| `restaurant_owner` | `owner@bytebites.demo` | Manages restaurants, menus and order progression |
+| `admin` | `admin@bytebites.demo` | Dispatches deliveries and reads reports |
+| `driver` | `driver@bytebites.demo` | Delivered the completed demo order |
+| `driver` | `driver2@bytebites.demo` | No deliveries yet |
+
+The demo data has three restaurants (McDonalds, KFC and Lakeside Pizza Co.) and
+eight menu items; the Truffle Mushroom Pizza is unavailable. The `ready_for_pickup`
+order has no delivery yet, so dispatch can be shown live, and the reports show
+revenue from the delivered order. The files are generated through the
+application's services, never edited by hand. To regenerate them (password hashes
+and timestamps change, IDs and contents do not), with the server stopped:
+
+```bash
+python -m scripts.seed_demo --force               # rewrites data/
+python -m scripts.seed_demo --output /tmp/demo    # or any empty folder
+```
+
+Without `--force` the script refuses to replace a non-empty `customers.json` or
+`orders.json`. Browser tests use their own catalog in `tests/browser/data/`.
+
 ## Frontend
 
 The frontend is in `frontend/` and gets served by the same FastAPI server, so
@@ -101,7 +133,7 @@ and mobile layout from 320px.
 | Create an account | /app/register.html | `POST /customers` |
 | Sign in | /app/sign-in.html | `POST /auth/login` |
 | Account | /app/account.html | `GET` + `PATCH /customers/{customer_id}`, `POST /customers/{customer_id}/deactivate` |
-| Your orders | /app/orders.html (one order: ?id={order_id}) | `GET /customers/{customer_id}/orders[/{order_id}]`, `GET /restaurants` for names |
+| Your orders | /app/orders.html (one order: ?id={order_id}) | `GET /customers/{customer_id}/orders[/{order_id}]`, `POST /customers/{customer_id}/orders/{order_id}/cancel` |
 
 **Create form:** checks the required fields first, then sends the request. If
 the API sends back a 422 the errors show up next to the fields they belong to.
@@ -133,7 +165,11 @@ backend didn't change anything. If the order is saved but the cart can't be
 reloaded afterwards, the message still gives the order number and the cart
 controls stay disabled until Reload cart works. The Orders page in the nav lists the signed-in
 customer's orders newest first and `orders.html?id=N` shows one order. Unknown
-order IDs show "Order not found".
+order IDs show "Order not found". Orders and checkout confirmations use the
+restaurant name saved at checkout (legacy orders show `Restaurant #id`), readable
+status labels, status history, and delivery progress when available. Customers
+can cancel placed orders from the detail view with a confirmation step. A stale
+cancellation reports the backend error and reloads the current order.
 
 The JS is split up so most of it can be tested:
 - `js/api.js` makes the requests and turns errors into an `ApiError`
@@ -256,15 +292,16 @@ a server error rather than an empty search result.
 ## Data and Configuration
 
 The restaurant-list endpoint reads `data/restaurants.json`.
-This file contains two representative restaurants. Each restaurant has a required `id (int)`, `name`, `cuisine`, and `location` (address, city, province, postal code). Each restaurant also has optional fields `description`, `logo_url`, and weekly `hours`. The model is defined in `app/schemas/restaurant.py`.
+This file contains three demo restaurants ([demo accounts](#demo-accounts-demo-only)). Each restaurant has a required `id (int)`, `name`, `cuisine`, and `location` (address, city, province, postal code). Each restaurant also has optional fields `description`, `logo_url`, and weekly `hours`. The model is defined in `app/schemas/restaurant.py`.
 
 The default data directory is the repository's `data` directory.
 Set the `FOOD_DELIVERY_DATA_DIR` environment variable to use a
 different directory. That directory must contain `restaurants.json`.
 Menu requests also require `products.json` in the same directory.
-Customer accounts are stored in `customers.json` (initially `[]`).
-Carts are stored in `carts.json` (initially `[]`).
-Orders are stored in `orders.json` (initially `[]`) as append-only snapshots;
+Customer accounts are stored in `customers.json`, carts in `carts.json` and
+the highest product ID ever issued in `product_ids.json`; the committed files hold
+the seeded demo data.
+Orders are stored in `orders.json` as append-only snapshots;
 see [the order contract](docs/API_CONTRACT.md#m2-order-contract-89). Customers check
 out their cart with `POST /customers/{customer_id}/checkout`, which saves the
 order at current menu prices and consumes the cart in the same atomic order

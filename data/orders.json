@@ -1,1 +1,256 @@
-[]
+[
+  {
+    "order_id": 1,
+    "customer_id": 2,
+    "restaurant_id": 1,
+    "restaurant_name": "McDonalds",
+    "delivery_address": {
+      "address": "22 Vineyard Ave",
+      "city": "Kelowna",
+      "province": "BC",
+      "postal_code": "V1V 1V1"
+    },
+    "items": [
+      {
+        "product_id": 1,
+        "name": "Big Mac",
+        "unit_price": 6.99,
+        "quantity": 2,
+        "line_total": 13.98
+      },
+      {
+        "product_id": 2,
+        "name": "Medium Fries",
+        "unit_price": 3.49,
+        "quantity": 1,
+        "line_total": 3.49
+      }
+    ],
+    "subtotal": 17.47,
+    "total": 17.47,
+    "status": "delivered",
+    "created_at": "2026-12-04T17:46:15.294386Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "at": "2026-12-04T17:46:15.294386Z"
+      },
+      {
+        "status": "preparing",
+        "at": "2026-12-04T17:46:15.295555Z"
+      },
+      {
+        "status": "ready_for_pickup",
+        "at": "2026-12-04T17:46:15.296232Z"
+      },
+      {
+        "status": "out_for_delivery",
+        "at": "2026-12-04T17:46:15.298499Z"
+      },
+      {
+        "status": "delivered",
+        "at": "2026-12-04T17:46:15.299207Z"
+      }
+    ],
+    "cart_consumption": {
+      "cart_id": 1,
+      "generation": 0
+    },
+    "deliveries": [
+      {
+        "delivery_id": 1,
+        "driver_id": 5,
+        "driver_name": "Dana Driver",
+        "status": "delivered",
+        "status_history": [
+          {
+            "status": "pending",
+            "at": "2026-12-04T17:46:15.296900Z"
+          },
+          {
+            "status": "assigned",
+            "at": "2026-12-04T17:46:15.297693Z"
+          },
+          {
+            "status": "picked_up",
+            "at": "2026-12-04T17:46:15.298499Z"
+          },
+          {
+            "status": "delivered",
+            "at": "2026-12-04T17:46:15.299207Z"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "order_id": 2,
+    "customer_id": 2,
+    "restaurant_id": 2,
+    "restaurant_name": "KFC",
+    "delivery_address": {
+      "address": "22 Vineyard Ave",
+      "city": "Kelowna",
+      "province": "BC",
+      "postal_code": "V1V 1V1"
+    },
+    "items": [
+      {
+        "product_id": 3,
+        "name": "Fried Chicken Bucket",
+        "unit_price": 12.99,
+        "quantity": 1,
+        "line_total": 12.99
+      }
+    ],
+    "subtotal": 12.99,
+    "total": 12.99,
+    "status": "cancelled",
+    "created_at": "2026-12-04T17:46:15.301538Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "at": "2026-12-04T17:46:15.301538Z"
+      },
+      {
+        "status": "cancelled",
+        "at": "2026-12-04T17:46:15.302543Z"
+      }
+    ],
+    "cart_consumption": {
+      "cart_id": 1,
+      "generation": 1
+    }
+  },
+  {
+    "order_id": 3,
+    "customer_id": 2,
+    "restaurant_id": 3,
+    "restaurant_name": "Lakeside Pizza Co.",
+    "delivery_address": {
+      "address": "22 Vineyard Ave",
+      "city": "Kelowna",
+      "province": "BC",
+      "postal_code": "V1V 1V1"
+    },
+    "items": [
+      {
+        "product_id": 5,
+        "name": "Margherita Pizza",
+        "unit_price": 14.99,
+        "quantity": 1,
+        "line_total": 14.99
+      },
+      {
+        "product_id": 7,
+        "name": "Garlic Knots",
+        "unit_price": 5.99,
+        "quantity": 2,
+        "line_total": 11.98
+      }
+    ],
+    "subtotal": 26.97,
+    "total": 26.97,
+    "status": "preparing",
+    "created_at": "2026-12-04T17:46:15.305876Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "at": "2026-12-04T17:46:15.305876Z"
+      },
+      {
+        "status": "preparing",
+        "at": "2026-12-04T17:46:15.307046Z"
+      }
+    ],
+    "cart_consumption": {
+      "cart_id": 1,
+      "generation": 2
+    }
+  },
+  {
+    "order_id": 4,
+    "customer_id": 2,
+    "restaurant_id": 2,
+    "restaurant_name": "KFC",
+    "delivery_address": {
+      "address": "22 Vineyard Ave",
+      "city": "Kelowna",
+      "province": "BC",
+      "postal_code": "V1V 1V1"
+    },
+    "items": [
+      {
+        "product_id": 3,
+        "name": "Fried Chicken Bucket",
+        "unit_price": 12.99,
+        "quantity": 1,
+        "line_total": 12.99
+      },
+      {
+        "product_id": 4,
+        "name": "Macaroni Salad",
+        "unit_price": 3.49,
+        "quantity": 2,
+        "line_total": 6.98
+      }
+    ],
+    "subtotal": 19.97,
+    "total": 19.97,
+    "status": "ready_for_pickup",
+    "created_at": "2026-12-04T17:46:15.312020Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "at": "2026-12-04T17:46:15.312020Z"
+      },
+      {
+        "status": "preparing",
+        "at": "2026-12-04T17:46:15.313308Z"
+      },
+      {
+        "status": "ready_for_pickup",
+        "at": "2026-12-04T17:46:15.314285Z"
+      }
+    ],
+    "cart_consumption": {
+      "cart_id": 1,
+      "generation": 3
+    }
+  },
+  {
+    "order_id": 5,
+    "customer_id": 2,
+    "restaurant_id": 3,
+    "restaurant_name": "Lakeside Pizza Co.",
+    "delivery_address": {
+      "address": "22 Vineyard Ave",
+      "city": "Kelowna",
+      "province": "BC",
+      "postal_code": "V1V 1V1"
+    },
+    "items": [
+      {
+        "product_id": 6,
+        "name": "Pepperoni Pizza",
+        "unit_price": 16.49,
+        "quantity": 1,
+        "line_total": 16.49
+      }
+    ],
+    "subtotal": 16.49,
+    "total": 16.49,
+    "status": "placed",
+    "created_at": "2026-12-04T17:46:15.317075Z",
+    "status_history": [
+      {
+        "status": "placed",
+        "at": "2026-12-04T17:46:15.317075Z"
+      }
+    ],
+    "cart_consumption": {
+      "cart_id": 1,
+      "generation": 4
+    }
+  }
+]

@@ -1189,3 +1189,45 @@
   27 Playwright tests. The persisted-account and reset checks each failed
   when exercised against the opposite data state.
 - Reference: [issue #170](https://github.com/DavidZ666/Food_delivery/issues/170).
+
+## M3 demonstration data and accounts for every role (#171)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: Claude Code (Claude Opus).
+- Artifacts: `scripts/seed_demo.py`, the regenerated `data/` files (including
+  the new `data/product_ids.json`), `tests/test_seed_demo.py`,
+  `tests/browser/data/`, `tests/browser/fixtures.mjs`, the committed-orders
+  test in `tests/test_order_repo.py`, `scripts/smoke_test.sh` and the demo
+  account table in `README.md`.
+- Purpose and influence: generate three restaurants, eight menu items, demo
+  accounts for every role (password `bytebites-demo`) and one order in each
+  demonstrated status through the application's own services, so evaluators
+  of the Docker release can sign in and see reports without running scripts.
+  Browser tests now copy their own catalog instead of the demo data, and the
+  release smoke test signs in as every demo account and reads the admin
+  status-count report.
+- Validation: `PYTHONWARNDEFAULTENCODING=1 .venv/bin/python -X utf8 -m pytest
+  tests -q --strict-config --strict-markers` reported `1573 passed` (1564
+  before). `node --test "tests/frontend/*.test.mjs"` passed 148 tests and the
+  Playwright suite passed 27 tests. Against a local server on a copy of the
+  new `data/`, all six demo accounts signed in with their roles, a wrong
+  password returned 401, and `scripts/smoke_test.sh` printed
+  `Release smoke test passed`. A separate Claude Code review agent approved the
+  change. `git diff --check` passed. The Docker rehearsal was not run locally
+  (Colima was not running).
+- Reference: [issue #171](https://github.com/DavidZ666/Food_delivery/issues/171).
+
+
+## Customer order status and cancellation (#145)
+
+- Label: AI-GENERATED. Tool: OpenAI Codex.
+- Artifacts: customer order helpers, shared order view, orders page, checkout
+  confirmation, and associated Node/browser tests.
+- Purpose: show stored restaurant names, readable status/history and delivery
+  progress; add keyboard-accessible confirmed cancellation and stale-order recovery.
+- Validation: 1573 pytest tests passed with strict config/markers and UTF-8
+  warnings enabled (cache disabled); 163 Node tests and all 30 Chromium browser
+  tests passed, including real cancellation/restart and stale-state 409 recovery.
+  Stored-name checkout rendering and five delivery labels were verified.
+  `git diff --check` and `git diff --exit-code data/` passed; the removed live-name
+  helper has no remaining references in frontend or tests.

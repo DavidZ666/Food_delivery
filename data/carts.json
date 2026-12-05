@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "cart_id": 1,
+    "customer_id": 2,
+    "restaurant_id": null,
+    "items": [],
+    "checkout_generation": 5
+  }
+]

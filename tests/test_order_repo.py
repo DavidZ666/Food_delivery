@@ -217,6 +217,7 @@ def test_missing_storage_is_not_created(storage):
     assert not storage.exists()
 
 
-def test_representative_orders_file_is_an_empty_valid_store():
-    path = Path(__file__).resolve().parents[1] / "data" / "orders.json"
-    assert json.loads(path.read_text(encoding="utf-8")) == []
+def test_representative_orders_file_is_a_valid_store(monkeypatch):
+    # data/ holds the demo orders seeded by scripts/seed_demo.py (#171).
+    monkeypatch.setenv("FOOD_DELIVERY_DATA_DIR", str(Path(__file__).resolve().parents[1] / "data"))
+    assert [record["order_id"] for record in order_repo.list_all()] == [1, 2, 3, 4, 5]

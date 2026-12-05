@@ -3,7 +3,6 @@
 
 import { createCartController } from "./cart.js";
 import { orderDetails } from "./order-view.js";
-import { fetchRestaurantNames } from "./orders.js";
 import { getCustomer, getToken } from "./session.js";
 
 export function mountCart() {
@@ -117,8 +116,7 @@ export function mountCart() {
 
   // shown after a checkout works. the order comes straight from the API
   async function showOrder(order) {
-    const names = await fetchRestaurantNames();
-    confirmationDetails.replaceChildren(orderDetails(order, names.get(order.restaurant_id)));
+    confirmationDetails.replaceChildren(orderDetails(order));
     confirmationLink.href = `orders.html?id=${order.order_id}`;
     confirmation.hidden = false;
     // move focus so screen readers announce the order

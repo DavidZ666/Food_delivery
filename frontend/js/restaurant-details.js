@@ -73,6 +73,19 @@ async function loadMenu() {
     if (!Array.isArray(items)) throw new Error("The server returned an invalid menu.");
     for (const item of items) {
       const row = document.createElement("li");
+      //display the menu item image
+      if (item.image) {
+        const image = document.createElement("img");
+        image.src = item.image;
+        image.alt = "";
+        image.className = "menu-item-image";
+        image.loading = "lazy";
+        //hide the image if its URL cannot be loaded
+        image.addEventListener("error", () => {
+          image.hidden = true;
+        });
+        row.append(image);
+      }
       const title = document.createElement("h3");
       const link = document.createElement("a");
       const params = new URLSearchParams({ restaurantId, productId: item.product_id });
