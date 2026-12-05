@@ -2,6 +2,7 @@
 // no DOM code here so the node tests can import it
 
 import { ApiError, apiRequest } from "./api.js";
+import { ORDER_STATUSES, statusLabel } from "./order-status.js";
 
 export const INVALID_ORDER = "The server returned an invalid order.";
 
@@ -25,7 +26,14 @@ export function isOrder(order) {
     Array.isArray(order.items) && order.items.length > 0 && order.items.every(isOrderItem) &&
     isAmount(order.subtotal) &&
     isAmount(order.total) &&
-    typeof order.status === "string" &&
+    ORDER_STATUSES.includes(order.status) &&
+    Array.isArray(order.status_history) && order.status_history.every((entry) =>
+      entry !== null && typeof entry === "object" &&
+      ORDER_STATUSES.includes(entry.status) && typeof entry.at === "string") &&
+    (order.restaurant_name == null || typeof order.restaurant_name === "string") &&
+    (order.delivery == null || (typeof order.delivery === "object" &&
+      !Array.isArray(order.delivery) && typeof order.delivery.status === "string" &&
+      (order.delivery.driver_name == null || typeof order.delivery.driver_name === "string"))) &&
     typeof order.created_at === "string" &&
     order.delivery_address !== null && typeof order.delivery_address === "object";
 }
@@ -44,19 +52,17 @@ export async function fetchOrder(customerId, orderId, request = apiRequest) {
   return order;
 }
 
-// orders only store the restaurant id, so look up names for display.
-// if that fails we just show "Restaurant #id" instead
-export async function fetchRestaurantNames(request = apiRequest) {
-  try {
-    const restaurants = await request("/restaurants");
-    if (!Array.isArray(restaurants)) return new Map();
-    return new Map(restaurants
-      .filter((restaurant) => isId(restaurant?.id) && typeof restaurant.name === "string")
-      .map((restaurant) => [restaurant.id, restaurant.name]));
-  } catch {
-    return new Map();
-  }
+export const canCustomerCancel = (order) => order.status === "placed";
+
+export async function cancelOrder(customerId, orderId, request = apiRequest) {
+  const order = await request(`/customers/${customerId}/orders/${orderId}/cancel`, { method: "POST" });
+  if (!isOrder(order)) throw new ApiError(INVALID_ORDER);
+  return order;
 }
+
+export const historyEntries = (order) => order.status_history.map((entry) => ({
+  label: statusLabel(entry.status), at: placedAt(entry.at),
+}));
 
 // ?id=3 -> 3, no id -> null (show the list), anything else -> false
 export function orderIdFrom(search) {

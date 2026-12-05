@@ -133,7 +133,7 @@ and mobile layout from 320px.
 | Create an account | /app/register.html | `POST /customers` |
 | Sign in | /app/sign-in.html | `POST /auth/login` |
 | Account | /app/account.html | `GET` + `PATCH /customers/{customer_id}`, `POST /customers/{customer_id}/deactivate` |
-| Your orders | /app/orders.html (one order: ?id={order_id}) | `GET /customers/{customer_id}/orders[/{order_id}]`, `GET /restaurants` for names |
+| Your orders | /app/orders.html (one order: ?id={order_id}) | `GET /customers/{customer_id}/orders[/{order_id}]`, `POST /customers/{customer_id}/orders/{order_id}/cancel` |
 
 **Create form:** checks the required fields first, then sends the request. If
 the API sends back a 422 the errors show up next to the fields they belong to.
@@ -165,7 +165,11 @@ backend didn't change anything. If the order is saved but the cart can't be
 reloaded afterwards, the message still gives the order number and the cart
 controls stay disabled until Reload cart works. The Orders page in the nav lists the signed-in
 customer's orders newest first and `orders.html?id=N` shows one order. Unknown
-order IDs show "Order not found".
+order IDs show "Order not found". Orders and checkout confirmations use the
+restaurant name saved at checkout (legacy orders show `Restaurant #id`), readable
+status labels, status history, and delivery progress when available. Customers
+can cancel placed orders from the detail view with a confirmation step. A stale
+cancellation reports the backend error and reloads the current order.
 
 The JS is split up so most of it can be tested:
 - `js/api.js` makes the requests and turns errors into an `ApiError`
