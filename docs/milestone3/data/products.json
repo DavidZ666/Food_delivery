@@ -1,0 +1,82 @@
+[
+  {
+    "name": "Big Mac",
+    "description": "Two beef patties with lettuce, cheese, pickles, onions and sauce.",
+    "price": 6.99,
+    "category": "Burgers",
+    "image": "https://tse3.mm.bing.net/th/id/OIP.UNs1gey1liZibpFjEpL-jwHaFA?r=0&rs=1&pid=ImgDetMain&o=7&rm=3",
+    "is_available": true,
+    "product_id": 1,
+    "restaurant_id": 1
+  },
+  {
+    "name": "Medium Fries",
+    "description": "Crispy golden fries.",
+    "price": 3.49,
+    "category": "Sides",
+    "image": "https://tse1.mm.bing.net/th/id/OIP.ybvvUHbZO8IoVZyTzKWahAHaHa?r=0&rs=1&pid=ImgDetMain&o=7&rm=3",
+    "is_available": true,
+    "product_id": 2,
+    "restaurant_id": 1
+  },
+  {
+    "name": "Fried Chicken Bucket",
+    "description": "Golden and crispy fried chicken pieces.",
+    "price": 12.99,
+    "category": "Main Dishes",
+    "image": "https://images.ctfassets.net/wtodlh47qxpt/2YPzMN8EFsAnx6VS2waX18/29e106d4f989f718ce0041dd54e02834/D-K009-prod",
+    "is_available": true,
+    "product_id": 3,
+    "restaurant_id": 2
+  },
+  {
+    "name": "Macaroni Salad",
+    "description": "A delicious salad with macaroni and dressing.",
+    "price": 3.49,
+    "category": "Sides",
+    "image": "https://thecaglediaries.com/wp-content/uploads/2023/06/KFC-Macaroni-Salad-Recipe-Hero-2-1024x1536.jpg",
+    "is_available": true,
+    "product_id": 4,
+    "restaurant_id": 2
+  },
+  {
+    "name": "Margherita Pizza",
+    "description": "Tomato, fresh mozzarella and basil.",
+    "price": 14.99,
+    "category": "Pizza",
+    "image": "",
+    "is_available": true,
+    "product_id": 5,
+    "restaurant_id": 3
+  },
+  {
+    "name": "Pepperoni Pizza",
+    "description": "Tomato, mozzarella and pepperoni.",
+    "price": 16.49,
+    "category": "Pizza",
+    "image": "",
+    "is_available": true,
+    "product_id": 6,
+    "restaurant_id": 3
+  },
+  {
+    "name": "Garlic Knots",
+    "description": "Six knots brushed with garlic butter.",
+    "price": 5.99,
+    "category": "Sides",
+    "image": "",
+    "is_available": true,
+    "product_id": 7,
+    "restaurant_id": 3
+  },
+  {
+    "name": "Truffle Mushroom Pizza",
+    "description": "Seasonal; currently sold out.",
+    "price": 21.99,
+    "category": "Pizza",
+    "image": "",
+    "is_available": false,
+    "product_id": 8,
+    "restaurant_id": 3
+  }
+]
