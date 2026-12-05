@@ -2,6 +2,318 @@
 
 ByteBites
 
+## Run the M3 release with Docker
+
+You only need Docker to run the Milestone 3 release. Nothing is built or
+installed, and nothing is pulled from a registry: the two image archives contain
+the application, its dependencies, configuration and demo data.
+
+### Prerequisites
+
+- Docker with the Compose v2 plugin (`docker compose version` prints a v2
+  version), for example Docker Desktop on macOS or Windows.
+- `backend-m3.tar` and `frontend-m3.tar`, attached to the
+  [`m3-release` GitHub release](https://github.com/DavidZ666/Food_delivery/releases/tag/m3-release).
+- `docker-compose.yml` from this repository at the `m3-release` tag. The root file
+  and `docs/milestone3/docker-compose.yml` are identical.
+- Port 8080 free on your machine. To use another port, set `BYTEBITES_PORT`
+  before starting: `BYTEBITES_PORT=9090 docker compose up -d` on macOS/Linux,
+  `$env:BYTEBITES_PORT=9090; docker compose up -d` in Windows PowerShell, or
+  `set BYTEBITES_PORT=9090` and then `docker compose up -d` in Windows `cmd`.
+- The images are built for `linux/amd64`. On Apple Silicon, Docker Desktop runs
+  them through emulation, so the first start can take a little longer.
+- A web browser. Internet access is only needed for cosmetic menu images and
+  logos hosted on other sites, and for the Swagger UI scripts that `/docs` loads
+  from a CDN. The application itself works offline.
+
+### Start
+
+In the folder that contains `docker-compose.yml` and the two archives, run these
+three commands. They are the same in a macOS/Linux terminal and in Windows
+PowerShell or `cmd` (Docker Desktop with the WSL 2 backend runs the
+`linux/amd64` images directly):
+
+```bash
+docker load -i backend-m3.tar
+docker load -i frontend-m3.tar
+docker compose up -d
+```
+
+Each `docker load` prints `Loaded image: bytebites-backend:m3` or
+`Loaded image: bytebites-frontend:m3`.
+
+The images are prebuilt, so never add `--build`. The Compose file sets
+`pull_policy: never` and has no build section, so it only uses the loaded images.
+The frontend starts once the backend health check passes, which takes a few
+seconds. `docker compose ps` should list `backend` and `frontend` as running and
+healthy. `docker compose up -d --wait` waits for that state before returning.
+
+| Open | URL |
+| --- | --- |
+| Web application | http://localhost:8080/app/ (http://localhost:8080/ redirects there) |
+| Interactive API documentation (Swagger UI) | http://localhost:8080/docs |
+| OpenAPI schema | http://localhost:8080/openapi.json |
+| Health check | http://localhost:8080/health |
+
+The frontend container serves the pages at `/app/` and forwards every other
+path (the API, `/docs` and `/openapi.json`) to the backend container, so the
+browser only ever talks to one address.
+
+### Demo accounts (demo only)
+
+> [!WARNING]
+> These credentials are **public demonstration values** shipped in `data/` and the
+> Docker image. Never reuse them for a real account or deployment.
+
+Every account uses the password `bytebites-demo`.
+
+| Role | Email | Name | Starting state |
+| --- | --- | --- | --- |
+| `customer` | `customer@bytebites.demo` | Casey Customer | No orders, for the standard fulfilment scenario from scratch |
+| `customer` | `customer2@bytebites.demo` | Jordan Repeat | One order in each of `placed`, `preparing`, `ready_for_pickup`, `delivered` and `cancelled` |
+| `restaurant_owner` | `owner@bytebites.demo` | Olivia Owner | Manages restaurants, menus and order progression |
+| `admin` | `admin@bytebites.demo` | Avery Admin | Dispatches deliveries and reads reports |
+| `driver` | `driver@bytebites.demo` | Dana Driver | Delivered the completed demo order |
+| `driver` | `driver2@bytebites.demo` | Drew Driver | No deliveries yet |
+
+Seeded catalog (the IDs are needed for the `/docs` steps below):
+
+| Restaurant (ID) | Menu items (product ID, price) |
+| --- | --- |
+| McDonalds (1) | Big Mac (1, $6.99), Medium Fries (2, $3.49) |
+| KFC (2) | Fried Chicken Bucket (3, $12.99), Macaroni Salad (4, $3.49) |
+| Lakeside Pizza Co. (3) | Margherita Pizza (5, $14.99), Pepperoni Pizza (6, $16.49), Garlic Knots (7, $5.99), Truffle Mushroom Pizza (8, $21.99, **unavailable**) |
+
+Seeded orders, all placed by Jordan Repeat (`customer2`) for delivery to
+22 Vineyard Ave:
+
+| Order | Restaurant | Status | Total |
+| --- | --- | --- | --- |
+| #1 | McDonalds | Delivered (Delivery #1, Dana Driver) | $17.47 |
+| #2 | KFC | Cancelled | $12.99 |
+| #3 | Lakeside Pizza Co. | Preparing | $26.97 |
+| #4 | KFC | Ready for pickup, no delivery yet | $19.97 |
+| #5 | Lakeside Pizza Co. | Placed | $16.49 |
+
+### Finding your way
+
+- Sign in at http://localhost:8080/app/sign-in.html. Signing in opens the
+  **Account** page. The header links are Restaurants, Create a restaurant, Edit a
+  restaurant, Orders and Account.
+- Staff pages are listed under **Staff tools** on the Account page, and only the
+  ones your role may open are shown:
+
+  | Role | Staff tools link | Page |
+  | --- | --- | --- |
+  | `restaurant_owner`, `admin` | Order board | `/app/manage-orders.html` |
+  | `admin` | Dispatch | `/app/dispatch.html` |
+  | `driver` | My deliveries | `/app/my-deliveries.html` |
+  | `admin` | Reports | `/app/reports.html` |
+
+- Each browser tab keeps its own sign-in. Open one tab per role (type the
+  address into a new tab; a duplicated tab copies the sign-in) and switch between
+  them. The scenarios below call them the customer, owner, admin and driver tabs.
+- Changing a menu item's price or availability has no page in the web app. Use
+  `/docs` as the owner:
+  1. Open http://localhost:8080/docs, expand **POST /auth/login**, click
+     **Try it out**, enter
+     `{"email": "owner@bytebites.demo", "password": "bytebites-demo"}` and click
+     **Execute**. Copy the `access_token` value from the response body.
+  2. Click **Authorize** at the top of the page, paste the token into the
+     `HTTPBearer` value field, click **Authorize**, then **Close**.
+  3. Expand **PATCH /restaurants/{restaurant_id}/menu/{product_id}**, click
+     **Try it out**, enter the IDs, replace the request body with only the
+     fields to change, and click **Execute**. A 200 response returns the updated
+     item.
+
+### Demonstration scenarios
+
+Run the scenarios in this order on a fresh volume (`docker compose down -v`, then
+`docker compose up -d`). The order and delivery numbers below assume that; each
+scenario lists the state it leaves behind.
+
+#### 1. Standard fulfilment: checkout to delivery to reports
+
+1. **Customer tab:** sign in as `customer@bytebites.demo`. Open **Restaurants**,
+   select **McDonalds**, click **Add to cart** next to Big Mac, then
+   **Check out**. The "Order placed" panel shows Order #6 with status Placed,
+   Big Mac at $6.99 and "Deliver to 10 Orchard Way, Kelowna, BC V1V 1V1". The
+   cart is empty again.
+2. **Owner tab:** sign in as `owner@bytebites.demo` and open **Order board**.
+   On Order #6 click **Start preparing**, then **Mark ready for pickup**.
+3. **Admin tab:** sign in as `admin@bytebites.demo` and open **Dispatch**.
+   Order #6 is listed under **Ready for pickup** (with seeded Order #4). Click
+   **Create delivery** on Order #6. "Delivery #2 · Order #6" moves to
+   **Active deliveries** with status "Awaiting driver". Choose
+   **Dana Driver (250-555-0105)** in the **Driver** list and click **Assign**.
+   The status becomes "Driver assigned".
+4. **Driver tab:** sign in as `driver@bytebites.demo` and open
+   **My deliveries**. Under **Active**, click **Mark picked up** on Delivery #2
+   (Order #6 is now Out for delivery), then **Mark delivered**. The card moves to
+   **Past deliveries**.
+5. **Customer tab:** open **Orders**, then **Order #6**. The status is
+   Delivered, the history lists every step from Placed to Delivered, and the
+   Delivery row reads "Delivered — Dana Driver".
+6. **Admin tab:** open **Reports** (Account, Staff tools). Under
+   "Revenue by restaurant (delivered orders)", McDonalds now shows 2 delivered
+   orders and $24.46 (it was 1 and $17.47). "Orders by status" counts 2
+   Delivered.
+
+Rules shown along the way: Dispatch only offers **Create delivery** for orders
+that are Ready for pickup, and an order has at most one active delivery (a
+second create returns 409 "Order already has an active delivery"). A delivery
+cannot be picked up before a driver is assigned, and a driver only sees and
+updates their own deliveries. Seeded Order #4 can be dispatched the same way
+with `driver2@bytebites.demo`.
+
+#### 2. Unavailable item: checkout is rejected
+
+1. **Customer tab** (`customer@bytebites.demo`): open **Lakeside Pizza Co.**
+   The Truffle Mushroom Pizza is listed as Unavailable and its button is
+   disabled. Click **Add to cart** next to Margherita Pizza.
+2. **Owner, `/docs`:** PATCH `/restaurants/3/menu/5` (restaurant_id 3,
+   product_id 5) with the body `{"is_available": false}`.
+3. **Customer tab:** click **Check out**. The cart shows
+   "Checkout failed: Menu item is unavailable. Your cart was not changed." The
+   cart still holds the Margherita Pizza, and
+   **Orders** shows no new order (Order #6 is still the newest).
+4. Clean up: PATCH the same item with `{"is_available": true}`, then click
+   **Clear cart** in the customer tab. A cart only holds items from one
+   restaurant, so it must be empty before scenario 3.
+
+#### 3. Price change: checkout uses the current price
+
+1. **Customer tab:** open **McDonalds** and click **Add to cart** next to
+   Medium Fries. The cart shows $3.49.
+2. **Owner, `/docs`:** PATCH `/restaurants/1/menu/2` with `{"price": 3.99}`.
+3. **Customer tab:** reload the page. The menu shows Medium Fries at $3.99.
+   The cart line still shows $3.49, the price when the item was added, but
+   checkout does not trust it. Click **Check out**. Order #7 is saved with Medium Fries at
+   $3.99 and a total of $3.99, because checkout recalculates every price from
+   the current menu.
+4. Earlier orders keep their prices: seeded Order #1 still lists Medium Fries
+   at $3.49 (see scenario 4).
+
+#### 4. Address change: new orders use it, old orders keep theirs
+
+1. **Customer tab:** on **Account**, click **Sign out**, then sign in as
+   `customer2@bytebites.demo` (Jordan Repeat). Open **Orders**, then **Order #5**:
+   "Deliver to 22 Vineyard Ave, Kelowna, BC V1V 1V1".
+2. Open **Account**. Under **Delivery address**, change **Address** to
+   `99 Lakeshore Rd` and click **Save changes**.
+3. Open **Lakeside Pizza Co.**, click **Add to cart** next to Garlic Knots, then
+   **Check out**. Order #8 shows "Deliver to 99 Lakeshore Rd, Kelowna, BC
+   V1V 1V1".
+4. Open **Orders** and select the older orders one by one. Orders #1 to #5
+   still show "Deliver to 22 Vineyard Ave", and Order #1 still lists Medium
+   Fries at $3.49 with its original $17.47 total, even after scenario 3's price
+   change.
+
+#### 5. Cancellation and rejected status changes
+
+1. **Customer tab** (Jordan Repeat): open **Order #5** (Placed). Click
+   **Cancel order**, then **Confirm cancellation** (**Keep order** backs out).
+   The page announces "Order #5 cancelled." and the history ends with
+   Cancelled.
+2. Orders #1 (Delivered), #2 (Cancelled) and #3 (Preparing) have no
+   **Cancel order** button: customers can only cancel orders that are still
+   Placed.
+3. A rejected change in the web app: open **Order #8** (Placed) in the customer
+   tab. In the **owner tab**, click **Start preparing** on Order #8 in the
+   **Order board**. Back in the customer tab, click **Cancel order**, then
+   **Confirm cancellation**. The page shows
+   "Cannot change order status from preparing to cancelled" and reloads the
+   order, which is still Preparing.
+4. **Owner tab:** restaurant staff may still cancel a preparing order. On
+   Order #8 click **Cancel order**, then **Confirm cancel**. Delivered and
+   cancelled orders have no buttons on the board.
+5. More rejections in `/docs`, signed in as the owner: POST
+   `/orders/2/status` with `{"status": "preparing"}` returns 409
+   "Cannot change order status from cancelled to preparing". Signed in as the
+   admin, POST `/orders/3/deliveries` returns 409 "Order is not ready for pickup".
+   Signed in as the owner, GET `/reports/order-status-counts` returns 403
+   "Forbidden", because only administrators read reports.
+6. **Admin tab:** reload **Reports**. Cancelled orders appear under
+   "Orders by status" and never add revenue.
+
+### Using the API directly
+
+`/docs` lists every endpoint with examples. With curl, sign in first and send
+the token as a bearer header. API clients must create the cart with
+`POST /customers/{customer_id}/cart` before adding items, otherwise adding
+returns 404 "Cart not found" (the web app does this for you). These examples use
+POSIX shell syntax (macOS/Linux, Git Bash or WSL); in Windows PowerShell use
+`/docs` instead, or call `curl.exe` explicitly:
+
+```bash
+curl -X POST http://localhost:8080/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"customer@bytebites.demo","password":"bytebites-demo"}'
+# copy "access_token" from the response; customer@bytebites.demo has id 1
+TOKEN=paste-the-token-here
+curl -X POST http://localhost:8080/customers/1/cart -H "Authorization: Bearer $TOKEN"
+curl -X POST http://localhost:8080/customers/1/cart/items -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"product_id": 1, "quantity": 2}'
+curl -X POST http://localhost:8080/customers/1/checkout -H "Authorization: Bearer $TOKEN"
+```
+
+### Stop and reset
+
+```bash
+docker compose stop        # stop; start again with: docker compose up -d
+docker compose down        # remove the containers, keep the data volume
+docker compose down -v     # also delete the data volume: next start is the seeded demo data again
+```
+
+Data lives in the `bytebites-data` volume, so orders and accounts survive
+`stop`, `restart` and `down`. Only `down -v` resets them. Every restart signs
+everybody out, so sign in again afterwards. To remove the images as well, run
+`docker image rm bytebites-backend:m3 bytebites-frontend:m3`.
+
+### Roles
+
+Anyone can browse and search restaurants and menus, and register. Registration
+always creates a `customer`. Each role only has the rights listed for it; no role
+inherits another's.
+
+| Role | Can do |
+| --- | --- |
+| `customer` | Manage their own profile, delivery address and account (deactivation); use their own cart (one restaurant at a time) and check out; list and read their own orders; cancel their own orders while still Placed |
+| `restaurant_owner` | Create and edit restaurants; add, edit and remove menu items; list and read all orders on the Order board; move orders Placed → Preparing → Ready for pickup; cancel Placed or Preparing orders |
+| `admin` | Everything a restaurant owner can do; read or update any customer's profile, deactivate any account and read any customer's orders; create deliveries for ready orders, assign or reassign drivers and cancel deliveries before pickup (Dispatch); mark deliveries picked up or delivered; read the three reports (the only role that can) |
+| `driver` | List the deliveries assigned to them (My deliveries); mark them picked up (order becomes Out for delivery) and delivered (order becomes Delivered) |
+
+Staff and admins have no customer cart and cannot cancel through the customer
+routes. Missing or expired sign-ins get 401, and wrong roles or another
+customer's account get 403. An order ID that belongs to another customer
+answers 404, the same as an unknown order. The full
+rules are in the [API contract](docs/API_CONTRACT.md#authentication-and-authorization-guards-77).
+
+### Known limitations
+
+- Restaurant owners are not tied to particular restaurants: any
+  `restaurant_owner` can edit every restaurant and menu and progress every order.
+- The backend runs as a single process (one Uvicorn worker). Locks that keep JSON
+  writes consistent live in that process, so it must not be scaled to more
+  workers or replicas.
+- Sign-in sessions are kept in memory for one hour and are lost whenever the
+  backend restarts; accounts and data persist.
+- Data is stored in JSON files on the `bytebites-data` volume, not a database.
+  Each write replaces one file atomically, and an order and its deliveries live
+  in the same file, so they change together. There are no cross-file
+  transactions, and power-loss durability is limited
+  ([storage decision](docs/decisions/json-writes.md)).
+- Some seeded menu images and restaurant logos are external URLs. Without
+  internet access they do not load; this is cosmetic and nothing else is
+  affected. `/docs` likewise needs internet access for its Swagger UI scripts.
+- No payments, refunds, taxes, delivery fees or external delivery services.
+
+## Milestone 3 submission
+
+The [M3 evidence index](docs/milestones/M3.md) maps each M3 requirement to its
+code and tests and describes the release procedure. The copies of the Dockerfiles,
+Compose file, configuration and demo data that the specification asks for are in
+[`docs/milestone3/`](docs/milestone3/README.md).
+
 ## Milestone 2 submission
 
 The integrated customer-to-order workflow is implemented. See the
@@ -70,29 +382,15 @@ python -m scripts.set_role ada@example.com driver
 
 The role is stored in `data/customers.json` and applies from the next request.
 
-### Demo accounts (demo only)
+### Demo data
 
-> [!WARNING]
-> These credentials are **public demonstration values** shipped in `data/` and the
-> Docker image. Never reuse them for a real account or deployment.
-
-Every account uses the password `bytebites-demo`.
-
-| Role | Email | Starting state |
-| --- | --- | --- |
-| `customer` | `customer@bytebites.demo` | No orders, for the standard fulfilment scenario from scratch |
-| `customer` | `customer2@bytebites.demo` | One order in each of `placed`, `preparing`, `ready_for_pickup`, `delivered` and `cancelled` |
-| `restaurant_owner` | `owner@bytebites.demo` | Manages restaurants, menus and order progression |
-| `admin` | `admin@bytebites.demo` | Dispatches deliveries and reads reports |
-| `driver` | `driver@bytebites.demo` | Delivered the completed demo order |
-| `driver` | `driver2@bytebites.demo` | No deliveries yet |
-
-The demo data has three restaurants (McDonalds, KFC and Lakeside Pizza Co.) and
-eight menu items; the Truffle Mushroom Pizza is unavailable. The `ready_for_pickup`
-order has no delivery yet, so dispatch can be shown live, and the reports show
-revenue from the delivered order. The files are generated through the
-application's services, never edited by hand. To regenerate them (password hashes
-and timestamps change, IDs and contents do not), with the server stopped:
+The committed `data/` files hold the demo accounts, catalog and orders listed in
+[Demo accounts](#demo-accounts-demo-only) above; the local server uses them too.
+The `ready_for_pickup` order has no delivery yet, so dispatch can be shown live,
+and the reports show revenue from the delivered order. The files are generated
+through the application's services, never edited by hand. To regenerate them
+(password hashes and timestamps change, IDs and contents do not), with the
+server stopped:
 
 ```bash
 python -m scripts.seed_demo --force               # rewrites data/
@@ -101,6 +399,8 @@ python -m scripts.seed_demo --output /tmp/demo    # or any empty folder
 
 Without `--force` the script refuses to replace a non-empty `customers.json` or
 `orders.json`. Browser tests use their own catalog in `tests/browser/data/`.
+After regenerating `data/`, copy the files to `docs/milestone3/data/` as well;
+`tests/test_release_artifacts.py` fails while the copies differ.
 
 ## Frontend
 
@@ -134,6 +434,10 @@ and mobile layout from 320px.
 | Sign in | /app/sign-in.html | `POST /auth/login` |
 | Account | /app/account.html | `GET` + `PATCH /customers/{customer_id}`, `POST /customers/{customer_id}/deactivate` |
 | Your orders | /app/orders.html (one order: ?id={order_id}) | `GET /customers/{customer_id}/orders[/{order_id}]`, `POST /customers/{customer_id}/orders/{order_id}/cancel` |
+| Order board (owner, admin) | /app/manage-orders.html | `GET /orders`, `POST /orders/{order_id}/status`, `POST /orders/{order_id}/cancel` |
+| Dispatch (admin) | /app/dispatch.html | `GET /orders?status=ready_for_pickup`, `GET /deliveries`, `GET /drivers`, `POST /orders/{order_id}/deliveries`, `PUT /deliveries/{delivery_id}/driver`, `POST /deliveries/{delivery_id}/cancel` |
+| My deliveries (driver) | /app/my-deliveries.html | `GET /drivers/me/deliveries`, `POST /deliveries/{delivery_id}/status` |
+| Reports (admin) | /app/reports.html | `GET /reports/revenue-by-restaurant`, `GET /reports/top-menu-items`, `GET /reports/order-status-counts` |
 
 **Create form:** checks the required fields first, then sends the request. If
 the API sends back a 422 the errors show up next to the fields they belong to.

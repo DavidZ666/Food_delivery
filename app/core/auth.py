@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from typing import Annotated, get_args
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Path
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core import customer_auth
@@ -51,9 +51,13 @@ require_admin = require_roles("admin")
 require_driver = require_roles("driver")
 require_driver_or_admin = require_roles("driver", "admin")
 
+# Guards run before the route's own parameters, so this declaration is what
+# OpenAPI shows for customer_id; it adds metadata only, no extra validation.
+AccountId = Annotated[int, Path(description="The account's ID.", examples=[1])]
+
 
 def require_customer_owner(
-    customer_id: int,
+    customer_id: AccountId,
     customer: Annotated[CustomerRead, Depends(require_roles("customer"))],
 ) -> CustomerRead:
     """Require a customer accessing their own ID, without an admin bypass."""
@@ -63,7 +67,7 @@ def require_customer_owner(
 
 
 def require_account_access(
-    customer_id: int,
+    customer_id: AccountId,
     account: Annotated[CustomerRead, Depends(get_current_customer)],
 ) -> CustomerRead:
     """Allow the account itself, or an administrator for any account ID."""

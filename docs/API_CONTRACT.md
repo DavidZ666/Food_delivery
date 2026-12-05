@@ -5,8 +5,8 @@ order behavior. M1 operations remain supported by the integrated M2 system. `/op
 contract and `/docs` is its interactive view. Examples in those operations are
 executed by `tests/test_api_contract.py` using temporary JSON files. They are
 illustrative data, not extra restaurants or products loaded into the application.
-M3 management order reads and progression are documented below; cancellation and
-delivery endpoints are separate follow-up tasks.
+M3 management order, cancellation, delivery and report operations are documented
+below.
 
 ## Transport and operations
 
@@ -201,6 +201,14 @@ responses with the published examples, verify bodyless 204, null-clearing, item
 ownership, no-op updates, no ID reuse and health behavior with missing storage.
 Existing restaurant/menu tests cover the remaining search and write edge cases.
 All writes target temporary files; representative `data/` files stay unchanged.
+
+The same file also checks this document against `/openapi.json`. Every business
+operation appears exactly once as a row of a table whose header starts with
+`Method and path` and ends with `Status codes`. The row's first cell starts with
+the method and the backticked path (``GET `/orders/{order_id}` ``), and the
+three-digit numbers in its last cell must equal the operation's declared
+`responses`. Every operation also needs a summary and description, and every
+parameter needs a description and an example.
 
 # M2 customer and auth contract (#72)
 
@@ -864,10 +872,10 @@ Verification: `python -m pytest tests/test_delivery_storage.py tests/test_order_
 
 ## Order cancellation (#144)
 
-| Method and path | Guard | Success | Errors |
+| Method and path | Guard | Success body | Status codes |
 | --- | --- | --- | --- |
-| POST `/customers/{customer_id}/orders/{order_id}/cancel` | `require_customer_owner` (no admin bypass) | 200 `Order` | 401, 403, 404, 409, 422, 500 |
-| POST `/orders/{order_id}/cancel` | `require_management` (`restaurant_owner`, `admin`) | 200 `Order` | 401, 403, 404, 409, 422, 500 |
+| POST `/customers/{customer_id}/orders/{order_id}/cancel` | `require_customer_owner` (no admin bypass) | `Order` | 200, 401, 403, 404, 409, 422, 500 |
+| POST `/orders/{order_id}/cancel` | `require_management` (`restaurant_owner`, `admin`) | `Order` | 200, 401, 403, 404, 409, 422, 500 |
 
 Neither route takes a request body. A successful cancellation returns the public
 `Order` with status `cancelled` and one appended timestamped `cancelled` history
@@ -912,14 +920,14 @@ snapshot; `driver_name` is copied from the driver's profile at assignment and
 is not updated by later profile changes. Creating or assigning a delivery never
 changes the order: it stays `ready_for_pickup` until pickup (#153).
 
-| Method and path | Role | Success | Specific errors |
-| --- | --- | --- | --- |
-| `POST /orders/{order_id}/deliveries` | admin | 201 `Delivery` (`pending`, no driver) | 404 `Order not found`; 409 `Order is not ready for pickup` / `Order already has an active delivery` |
-| `GET /deliveries?status=` | admin | 200 `Delivery[]`, ascending `delivery_id` | 422 unknown status |
-| `GET /deliveries/{delivery_id}` | driver or admin | 200 `Delivery` | 403 driver not assigned to it; 404 `Delivery not found` |
-| `PUT /deliveries/{delivery_id}/driver` | admin | 200 `Delivery` (`assigned`) | 404 `Delivery not found` / `Driver not found`; 409 `Account is not an active driver` / `Delivery can no longer be assigned` |
-| `GET /drivers` | admin | 200 `DriverRead[]`, active drivers, ascending `id` | none |
-| `GET /drivers/me/deliveries` | driver | 200 `Delivery[]` assigned to the caller, ascending `delivery_id` | none |
+| Method and path | Role | Success | Specific errors | Status codes |
+| --- | --- | --- | --- | --- |
+| POST `/orders/{order_id}/deliveries` | admin | 201 `Delivery` (`pending`, no driver) | 404 `Order not found`; 409 `Order is not ready for pickup` / `Order already has an active delivery` | 201, 401, 403, 404, 409, 422, 500 |
+| GET `/deliveries` (optional `?status=`) | admin | 200 `Delivery[]`, ascending `delivery_id` | 422 unknown status | 200, 401, 403, 422, 500 |
+| GET `/deliveries/{delivery_id}` | driver or admin | 200 `Delivery` | 403 driver not assigned to it; 404 `Delivery not found` | 200, 401, 403, 404, 422, 500 |
+| PUT `/deliveries/{delivery_id}/driver` | admin | 200 `Delivery` (`assigned`) | 404 `Delivery not found` / `Driver not found`; 409 `Account is not an active driver` / `Delivery can no longer be assigned` | 200, 401, 403, 404, 409, 422, 500 |
+| GET `/drivers` | admin | 200 `DriverRead[]`, active drivers, ascending `id` | none | 200, 401, 403, 500 |
+| GET `/drivers/me/deliveries` | driver | 200 `Delivery[]` assigned to the caller, ascending `delivery_id` | none | 200, 401, 403, 500 |
 
 `DriverAssignment` is `{"driver_id": <positive int>}`; unknown fields are
 rejected. `DriverRead` is `{"id", "name", "phone"}` only; email, address, role,
@@ -977,10 +985,10 @@ administrators cancel one before pickup. Both routes are tagged `Deliveries`,
 return the #150 `Delivery` read model and change the delivery and its order in
 one `order_repo.update_delivery` write, so the two can never disagree on disk.
 
-| Method and path | Role | Body | Success | Specific errors |
-| --- | --- | --- | --- | --- |
-| `POST /deliveries/{delivery_id}/status` | driver (assigned) or admin | `DeliveryStatusUpdate` | 200 `Delivery` | 403 other driver; 404 `Delivery not found`; 409 `Cannot change delivery status from X to Y` |
-| `POST /deliveries/{delivery_id}/cancel` | admin | none | 200 `Delivery` (`cancelled`) | 404 `Delivery not found`; 409 `Delivery can no longer be cancelled` |
+| Method and path | Role | Body | Success | Specific errors | Status codes |
+| --- | --- | --- | --- | --- | --- |
+| POST `/deliveries/{delivery_id}/status` | driver (assigned) or admin | `DeliveryStatusUpdate` | 200 `Delivery` | 403 other driver; 404 `Delivery not found`; 409 `Cannot change delivery status from X to Y` | 200, 401, 403, 404, 409, 422, 500 |
+| POST `/deliveries/{delivery_id}/cancel` | admin | none | 200 `Delivery` (`cancelled`) | 404 `Delivery not found`; 409 `Delivery can no longer be cancelled` | 200, 401, 403, 404, 409, 422, 500 |
 
 `DeliveryStatusUpdate` has exactly one required field, `status`: `picked_up` or
 `delivered`; unknown fields and every other value are rejected with 422.
@@ -1044,6 +1052,12 @@ order snapshots in `orders.json` (one read, no cached aggregates, no writes). Th
 live menu and restaurant records are never consulted, so later renames, price
 changes and menu-item deletions do not change past figures. Empty data returns
 `200` with `[]` (or zero counts), never `404`.
+
+| Method and path | Inputs | Success body | Status codes |
+| --- | --- | --- | --- |
+| GET `/reports/revenue-by-restaurant` | Admin bearer token | `RestaurantRevenue[]` | 200, 401, 403, 500 |
+| GET `/reports/top-menu-items` | Admin bearer token; optional `limit` (1-100, default 10) | `MenuItemPopularity[]` | 200, 401, 403, 422, 500 |
+| GET `/reports/order-status-counts` | Admin bearer token | `OrderStatusCount[]` | 200, 401, 403, 500 |
 
 `GET /reports/revenue-by-restaurant` returns `RestaurantRevenue[]`:
 
