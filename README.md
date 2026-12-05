@@ -70,6 +70,38 @@ python -m scripts.set_role ada@example.com driver
 
 The role is stored in `data/customers.json` and applies from the next request.
 
+### Demo accounts (demo only)
+
+> [!WARNING]
+> These credentials are **public demonstration values** shipped in `data/` and the
+> Docker image. Never reuse them for a real account or deployment.
+
+Every account uses the password `bytebites-demo`.
+
+| Role | Email | Starting state |
+| --- | --- | --- |
+| `customer` | `customer@bytebites.demo` | No orders, for the standard fulfilment scenario from scratch |
+| `customer` | `customer2@bytebites.demo` | One order in each of `placed`, `preparing`, `ready_for_pickup`, `delivered` and `cancelled` |
+| `restaurant_owner` | `owner@bytebites.demo` | Manages restaurants, menus and order progression |
+| `admin` | `admin@bytebites.demo` | Dispatches deliveries and reads reports |
+| `driver` | `driver@bytebites.demo` | Delivered the completed demo order |
+| `driver` | `driver2@bytebites.demo` | No deliveries yet |
+
+The demo data has three restaurants (McDonalds, KFC and Lakeside Pizza Co.) and
+eight menu items; the Truffle Mushroom Pizza is unavailable. The `ready_for_pickup`
+order has no delivery yet, so dispatch can be shown live, and the reports show
+revenue from the delivered order. The files are generated through the
+application's services, never edited by hand. To regenerate them (password hashes
+and timestamps change, IDs and contents do not), with the server stopped:
+
+```bash
+python -m scripts.seed_demo --force               # rewrites data/
+python -m scripts.seed_demo --output /tmp/demo    # or any empty folder
+```
+
+Without `--force` the script refuses to replace a non-empty `customers.json` or
+`orders.json`. Browser tests use their own catalog in `tests/browser/data/`.
+
 ## Frontend
 
 The frontend is in `frontend/` and gets served by the same FastAPI server, so
@@ -256,15 +288,16 @@ a server error rather than an empty search result.
 ## Data and Configuration
 
 The restaurant-list endpoint reads `data/restaurants.json`.
-This file contains two representative restaurants. Each restaurant has a required `id (int)`, `name`, `cuisine`, and `location` (address, city, province, postal code). Each restaurant also has optional fields `description`, `logo_url`, and weekly `hours`. The model is defined in `app/schemas/restaurant.py`.
+This file contains three demo restaurants ([demo accounts](#demo-accounts-demo-only)). Each restaurant has a required `id (int)`, `name`, `cuisine`, and `location` (address, city, province, postal code). Each restaurant also has optional fields `description`, `logo_url`, and weekly `hours`. The model is defined in `app/schemas/restaurant.py`.
 
 The default data directory is the repository's `data` directory.
 Set the `FOOD_DELIVERY_DATA_DIR` environment variable to use a
 different directory. That directory must contain `restaurants.json`.
 Menu requests also require `products.json` in the same directory.
-Customer accounts are stored in `customers.json` (initially `[]`).
-Carts are stored in `carts.json` (initially `[]`).
-Orders are stored in `orders.json` (initially `[]`) as append-only snapshots;
+Customer accounts are stored in `customers.json`, carts in `carts.json` and
+the highest product ID ever issued in `product_ids.json`; the committed files hold
+the seeded demo data.
+Orders are stored in `orders.json` as append-only snapshots;
 see [the order contract](docs/API_CONTRACT.md#m2-order-contract-89). Customers check
 out their cart with `POST /customers/{customer_id}/checkout`, which saves the
 order at current menu prices and consumes the cart in the same atomic order

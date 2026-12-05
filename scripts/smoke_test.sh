@@ -50,6 +50,28 @@ check_login() {
     fi
 }
 
+# Seeded by scripts/seed_demo.py (#171); demo-only credentials published in README.
+demo_password=bytebites-demo
+demo_accounts=(
+    customer@bytebites.demo customer2@bytebites.demo owner@bytebites.demo
+    admin@bytebites.demo driver@bytebites.demo driver2@bytebites.demo
+)
+
+demo_credentials() {
+    jq -nc --arg email "$1" --arg password "$demo_password" '{email: $email, password: $password}'
+}
+
+check_demo_data() {
+    local email token counts
+    for email in "${demo_accounts[@]}"; do
+        check_login "$email" "$(demo_credentials "$email")"
+    done
+    token=$(post /auth/login "$(demo_credentials admin@bytebites.demo)" 200 | jq -r '.access_token')
+    counts=$(curl -fsS --max-time 20 -H "Authorization: Bearer $token" "$base_url/reports/order-status-counts")
+    assert_json /reports/order-status-counts \
+        '(map(.count) | add) > 0 and any(.[]; .status == "delivered" and .count > 0)' "$counts"
+}
+
 check_redirect() {
     local route=$1 destination=$2 result
     result=$(curl -fsS --max-time 20 --head --output /dev/null \
@@ -77,6 +99,7 @@ assert_json /openapi.json '.paths["/restaurants"].get != null' "$(get /openapi.j
 assert_json /restaurants 'type == "array" and length > 0' "$(get /restaurants)"
 check_redirect /app /app/
 check_redirect /restaurants/ /restaurants
+check_demo_data
 
 case "$mode" in
     --check-persisted)
