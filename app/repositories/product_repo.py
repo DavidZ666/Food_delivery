@@ -113,3 +113,25 @@ def delete_by_id(restaurant_id: int, product_id: int) -> None:
         raise ProductRecordNotFoundError
 
     update_json(get_data_dir() / "products.json", remove)
+
+def list_by_restaurant(restaurant_id: int) -> list[dict]:
+    """Return all products belonging to a restaurant."""
+    return [
+        product
+        for product in list_all()
+        if product["restaurant_id"] == restaurant_id
+    ]
+
+def get_by_id_for_restaurant(
+    restaurant_id: int, product_id: int
+) -> dict | None:
+    """Return a product only if it belongs to the specified restaurant."""
+    return next(
+        (
+            product
+            for product in list_all()
+            if product["product_id"] == product_id
+            and product["restaurant_id"] == restaurant_id
+        ),
+        None,
+    )
