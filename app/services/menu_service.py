@@ -19,17 +19,17 @@ def _validate_restaurant(restaurant_id: int):
 
 def list_menu(restaurant_id: int):
     _validate_restaurant(restaurant_id)
-    return [
-        product for product in product_repo.list_all()
-        if product["restaurant_id"] == restaurant_id
-    ]
+    return product_repo.list_by_restaurant(restaurant_id)
 
 
 def get_menu_item(restaurant_id: int, product_id: int):
-    for product in list_menu(restaurant_id):
-        if product["product_id"] == product_id:
-            return product
-    raise MenuItemNotFound("Menu item not found")
+    _validate_restaurant(restaurant_id)
+    product = product_repo.get_by_id_for_restaurant(
+        restaurant_id, product_id
+    )
+    if product is None:
+        raise MenuItemNotFound
+    return product
 
 
 def create_menu_item(restaurant_id: int, data: dict):
