@@ -14,7 +14,7 @@ PAGES = {
     "edit-restaurant.html": "edit-restaurant.html", "restaurant.html": None, "menu-item.html": None,
     "register.html": None, "sign-in.html": None, "account.html": "account.html",
     "orders.html": "orders.html", "manage-orders.html": None,
-    "reports.html": None,
+    "reports.html": None, "manage-menu.html": None,
 }
 TEXT_PAIRS = [
     ("ink", "paper"), ("muted", "paper"), ("accent", "paper"), ("danger", "paper"),
@@ -122,3 +122,106 @@ def test_fonts_are_served_as_woff2(client):
         response = client.get(f"/app/{url}")
         assert response.status_code == 200
         assert response.headers["content-type"] == "font/woff2"
+
+# Frontend feature tests: staff tools, menu management and product images.
+
+def read_js(name):
+    return (FRONTEND / "js" / name).read_text(encoding="utf-8")
+
+
+def test_staff_links_are_available_for_correct_roles():
+    source = read_js("staff-links.js")
+
+    assert 'href: "manage-orders.html"' in source
+    assert 'label: "Order board"' in source
+    assert 'href: "manage-menu.html"' in source
+    assert 'label: "Manage Menu"' in source
+    assert 'href: "reports.html"' in source
+
+    assert 'roles: ["restaurant_owner", "admin"]' in source
+    assert 'roles: ["admin"]' in source
+    assert "export function staffLinks(role)" in source
+    assert "link.roles.includes(role)" in source
+
+
+def test_account_page_connects_staff_links():
+    source = read_js("account.js")
+
+    assert 'import { staffLinks } from "./staff-links.js"' in source
+    assert "showStaffLinks(customer.role)" in source
+    assert "staffLinks(role)" in source
+    assert 'document.querySelector("#staff-links")' in source
+    assert "staffTools.hidden = links.length === 0" in source
+
+
+def test_account_page_has_staff_tools_section():
+    page = parse("account.html")
+
+    assert "staff-tools" in page.ids
+    assert "staff-links" in page.ids
+    assert "staff-tools-heading" in page.ids
+
+
+def test_manage_menu_page_loads_its_javascript():
+    page = parse("manage-menu.html")
+
+    assert "main" in page.ids
+    assert "restaurant-picker" in page.ids
+    assert any(
+        url.endswith("js/manage-menu.js")
+        for url in page.urls
+    )
+
+
+def test_manage_menu_page_has_menu_management_controls():
+    html = (FRONTEND / "manage-menu.html").read_text(encoding="utf-8")
+
+    assert "<form" in html
+    assert "restaurant-picker" in html
+    assert "menu" in html.lower()
+    assert "name" in html.lower()
+    assert "price" in html.lower()
+    assert "description" in html.lower()
+
+
+def test_menu_management_javascript_has_role_restrictions():
+    source = read_js("manage-menu.js")
+
+    assert "restaurant_owner" in source
+    assert "admin" in source
+    assert "role" in source.lower()
+
+
+def test_menu_management_uses_crud_operations():
+    source = read_js("menu-management.js")
+
+    assert "fetchRestaurants" in source
+    assert "fetchMenu" in source
+    assert "createMenuItem" in source
+    assert "updateMenuItem" in source
+    assert "deleteMenuItem" in source
+
+    assert "POST" in source
+    assert "PATCH" in source
+    assert "DELETE" in source
+
+
+def test_menu_management_validates_menu_items():
+    source = read_js("menu-management.js")
+
+    assert "isMenuItem" in source
+    assert "isMenuItemList" in source
+    assert "isRestaurantList" in source
+
+
+def test_menu_item_page_has_product_image():
+    page = parse("menu-item.html")
+
+    assert "item-image" in page.ids
+
+
+def test_menu_item_javascript_handles_product_image():
+    source = read_js("menu-item.js")
+
+    assert "item-image" in source
+    assert ".src" in source

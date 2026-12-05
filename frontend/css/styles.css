@@ -364,3 +364,12 @@ details legend { font-size: var(--step-0); color: var(--muted); font-weight: 600
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+  margin: 0 6px 0 0;
+  vertical-align: middle;
+}

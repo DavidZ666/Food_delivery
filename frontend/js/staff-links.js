@@ -3,6 +3,7 @@
 
 const LINKS = [
   { href: "manage-orders.html", label: "Order board", roles: ["restaurant_owner", "admin"] },
+  { href: "manage-menu.html", label: "Manage Menu", roles: ["restaurant_owner", "admin"] },
   { href: "reports.html", label: "Reports", roles: ["admin"] },
 ];
 
