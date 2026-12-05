@@ -58,6 +58,6 @@ def frontend_home():
 app.mount("/app", StaticFiles(directory=PROJECT_ROOT / "frontend", html=True), name="frontend")
 
 preserve_literal_openapi_examples(
-    app, health.router, restaurants.router, menu.router, order_management.router, deliveries.router,
-    reports.router,
+    app, health.router, restaurants.router, menu.router, customers.router, auth.router, cart.router,
+    orders.router, order_management.router, deliveries.router, reports.router,
 )
