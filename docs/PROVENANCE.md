@@ -1231,3 +1231,126 @@
   Stored-name checkout rendering and five delivery labels were verified.
   `git diff --check` and `git diff --exit-code data/` passed; the removed live-name
   helper has no remaining references in frontend or tests.
+
+## M3 OpenAPI and API contract alignment check (#162)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: Claude Code (Claude Opus).
+- Artifacts: `tests/test_api_contract.py`, `docs/API_CONTRACT.md`,
+  `app/core/auth.py` and `app/main.py`.
+- Purpose and influence: fail the suite when `/openapi.json` and the
+  contract's operation tables disagree about operations or status codes, or
+  when an operation lacks a summary, description or parameter examples. The
+  check found that the cancellation, delivery and report operations had no
+  complete status-code rows and that the 13 `/customers/{customer_id}…`
+  operations published `customer_id` without a description or example; both
+  were fixed without changing runtime behavior.
+- Validation: `PYTHONWARNDEFAULTENCODING=1 .venv/bin/python -X utf8 -m pytest
+  tests -q --strict-config --strict-markers` reported `1568 passed`;
+  `.venv/bin/python -m pytest tests/test_api_contract.py -v` reported
+  `65 passed`; `node --test "tests/frontend/*.test.mjs"` reported 148 passed.
+  Deleting the report rows, removing 403 from `GET /drivers`, adding a
+  nonexistent operation and backticking a method each made the check fail
+  with a message naming the operation or line.
+- Reference: [issue #162](https://github.com/DavidZ666/Food_delivery/issues/162).
+
+## M3 integration, role-matrix and persistence-failure suite (#165)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: Claude Code (Claude Opus).
+- Artifacts: `tests/test_m3_integration.py`.
+- Purpose and influence: one suite that drives the real API on temporary data.
+  It covers the five M3 scenarios: standard fulfillment, an unavailable item,
+  a price change, an address change, and cancellation with invalid
+  transitions. The fulfillment scenario rereads the reports from a restarted
+  process. A role matrix sends each of 28 guarded routes eight kinds of
+  caller, and fails if a route is added without a matrix row. Nine order and
+  delivery workflows run while `orders.json` cannot be replaced. Each must
+  return 500, leave every data file unchanged and then succeed on retry. A
+  regression test keeps delivery IDs unique after a cancellation (#149). No
+  application code changed and no product defect was found.
+- Validation: `PYTHONWARNDEFAULTENCODING=1 .venv/bin/python -X utf8 -m pytest
+  tests -q --strict-config --strict-markers`: 1804 passed. The new file alone:
+  240 passed. Temporarily letting restaurant owners read reports, or dropping
+  the customer ownership check, failed 8 matrix cases each. Keeping temporary
+  files after a failed write failed 9 persistence cases.
+  `git diff --exit-code data/` and `git diff --check` passed.
+- Reference: [issue #165](https://github.com/DavidZ666/Food_delivery/issues/165).
+
+## Dispatch and driver delivery pages (#154)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: Claude Code (Claude Opus).
+- Artifacts: `frontend/dispatch.html`, `frontend/my-deliveries.html`,
+  `frontend/js/deliveries.js`, `frontend/js/delivery-cards.js`,
+  `frontend/js/dispatch.js`, `frontend/js/my-deliveries.js`,
+  `frontend/js/staff-links.js`, `frontend/css/styles.css`,
+  `tests/frontend/deliveries.test.mjs`, `tests/frontend/staff-links.test.mjs`,
+  `tests/test_frontend.py` and `tests/test_frontend_design.py`.
+- Purpose and influence: give administrators a page to create, assign,
+  reassign and cancel deliveries, and give drivers a page to mark their
+  deliveries picked up and delivered, with the account page linking each role
+  to its page.
+- Validation: `pytest tests -q --strict-config --strict-markers` reported
+  `1572 passed`. `node --test "tests/frontend/*.test.mjs"` reported
+  `# tests 168`, `# pass 168` and `# fail 0`. A manual browser check against
+  a scratch data directory covered creating, assigning, reassigning and
+  two-step cancelling as an admin, and picking up and delivering as a driver.
+  A stale create returned 409 and a delivery reassigned away from the driver
+  returned 403. Both errors were announced and the lists reloaded. The
+  dispatch page had no horizontal overflow at 320px. A clean-context review
+  approved the diff. `git diff --check` and `git diff --exit-code data/`
+  passed.
+- Reference: [issue #154](https://github.com/DavidZ666/Food_delivery/issues/154).
+
+## Browser fulfillment workflow tests (#166)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: Claude Code (Claude Opus).
+- Artifacts: `tests/browser/fixtures.mjs` and
+  `tests/browser/fulfillment.spec.mjs`.
+- Purpose and influence: add test-only admin and driver accounts to the
+  browser fixture and drive one order through the real UI with four roles
+  (customer checkout, owner order board, admin dispatch and driver assignment,
+  driver pickup and delivery, customer status history with the driver name,
+  admin revenue report, persistence after a server restart), plus a test that
+  customers can cancel placed orders but not orders the restaurant has
+  started, and that cancelled orders add no revenue. Locators use roles and
+  labels, with one browser context per role.
+- Validation: `FOOD_DELIVERY_PYTHON=.venv/bin/python npm run test:e2e`
+  reported `30 passed` on two consecutive runs. Temporarily changing the
+  expected delivered-order count in the revenue assertion made the
+  fulfillment test fail, then it was restored.
+  `PYTHONWARNDEFAULTENCODING=1 .venv/bin/python -X utf8 -m pytest tests -q
+  --strict-config --strict-markers` reported `1572 passed`.
+  `node --test "tests/frontend/*.test.mjs"` reported `# pass 183` and
+  `# fail 0`. `git diff --exit-code data/` and `git diff --check` passed.
+- Reference: [issue #166](https://github.com/DavidZ666/Food_delivery/issues/166).
+
+## M3 release documentation and release artefacts (#172)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: Claude Code (Claude Opus).
+- Artifacts: `README.md`, `docs/milestones/M3.md`, `docs/milestone3/README.md`,
+  `docs/milestone3/data/*.json` (byte copies of `data/`) and
+  `tests/test_release_artifacts.py`.
+- Purpose and influence: add the "Run the M3 release with Docker" guide (load
+  the two archives, start Compose, demo accounts, walkthroughs of the five
+  specification scenarios, reset, roles and known limitations), the M3 evidence
+  index with the release procedure, and the `docs/milestone3/` data copies with
+  a test that keeps every copy byte-identical to its source. The demo accounts
+  table moved to the new section so it exists once.
+- Validation: `PYTHONWARNDEFAULTENCODING=1 .venv/bin/python -X utf8 -m pytest
+  tests -q --strict-config --strict-markers` reported `1838 passed`.
+  `node --test "tests/frontend/*.test.mjs"` reported `# pass 183` and
+  `# fail 0`. Every walkthrough step was replayed in order through the API
+  with FastAPI's TestClient on a temporary copy of `data/`; the order numbers,
+  error messages and report figures matched the README. Page names and button
+  labels were checked against `frontend/`. `cmp docker-compose.yml
+  docs/milestone3/docker-compose.yml`, `git diff --exit-code data/` and
+  `git diff --check` passed. On the complete M3 stack the Playwright suite
+  reported `30 passed`. The Docker release rehearsal (Colima, `linux/amd64`:
+  `scripts/build_release.sh`, `docker load` of both archives, `docker compose up
+  -d --no-build --pull never --wait`, `scripts/smoke_test.sh`) passed on the
+  stack at #154; the later stack commits change no file copied into the images.
+- Reference: [issue #172](https://github.com/DavidZ666/Food_delivery/issues/172).

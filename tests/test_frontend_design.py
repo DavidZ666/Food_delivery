@@ -15,6 +15,7 @@ PAGES = {
     "register.html": None, "sign-in.html": None, "account.html": "account.html",
     "orders.html": "orders.html", "manage-orders.html": None,
     "reports.html": None, "manage-menu.html": None,
+    "dispatch.html": None, "my-deliveries.html": None,
 }
 TEXT_PAIRS = [
     ("ink", "paper"), ("muted", "paper"), ("accent", "paper"), ("danger", "paper"),

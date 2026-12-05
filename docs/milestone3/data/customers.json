@@ -1,0 +1,92 @@
+[
+  {
+    "id": 1,
+    "name": "Casey Customer",
+    "email": "customer@bytebites.demo",
+    "phone": "250-555-0101",
+    "delivery_address": {
+      "address": "10 Orchard Way",
+      "city": "Kelowna",
+      "province": "BC",
+      "postal_code": "V1V 1V1"
+    },
+    "role": "customer",
+    "is_active": true,
+    "password_hash": "scrypt$16384$8$1$dfeb14d9848baefaf89a52deb610d449$93548eeba64d4ef2da740b56455808f99def40e10a3004d36a826ad88964e107bfb0f4ccdbf37196d026d3f0c366e1f653649fa06461e22a01262c0d16708004"
+  },
+  {
+    "id": 2,
+    "name": "Jordan Repeat",
+    "email": "customer2@bytebites.demo",
+    "phone": "250-555-0102",
+    "delivery_address": {
+      "address": "22 Vineyard Ave",
+      "city": "Kelowna",
+      "province": "BC",
+      "postal_code": "V1V 1V1"
+    },
+    "role": "customer",
+    "is_active": true,
+    "password_hash": "scrypt$16384$8$1$483fb060dc932d55d5d3a9e0d387dc72$87a73d2f4fff74526411c680c80ef942381f9b042bcaf50df9f1f212eb2714858910cad87304e8059cdd776adeea9e2ce0ad55153d1ba8e3bfe454d161e78be0"
+  },
+  {
+    "id": 3,
+    "name": "Olivia Owner",
+    "email": "owner@bytebites.demo",
+    "phone": "250-555-0103",
+    "delivery_address": {
+      "address": "35 Harvey Ave",
+      "city": "Kelowna",
+      "province": "BC",
+      "postal_code": "V1V 1V1"
+    },
+    "role": "restaurant_owner",
+    "is_active": true,
+    "password_hash": "scrypt$16384$8$1$2f528c2d3d9beb6af2fbb553cec02cd1$46df49c8e0d7d5bd4a5690c19eec9535081461ba79bdd05cd86965f7974c68d9ef1cb643366adbeff143d360be334f10af3dc4beb0459efe290712d92a712b8d"
+  },
+  {
+    "id": 4,
+    "name": "Avery Admin",
+    "email": "admin@bytebites.demo",
+    "phone": "250-555-0104",
+    "delivery_address": {
+      "address": "48 Bernard Ave",
+      "city": "Kelowna",
+      "province": "BC",
+      "postal_code": "V1V 1V1"
+    },
+    "role": "admin",
+    "is_active": true,
+    "password_hash": "scrypt$16384$8$1$fd9e02ba4b3746827a195c5fdb588cdc$d18983bf416a39174a2d5502480bd6abaa9c68cf33118eafe33d555d6391ba0ee6a5d3144ab5b655aef439a1b947870ecab3999a304b90e5066920e06fdc3884"
+  },
+  {
+    "id": 5,
+    "name": "Dana Driver",
+    "email": "driver@bytebites.demo",
+    "phone": "250-555-0105",
+    "delivery_address": {
+      "address": "57 Ellis St",
+      "city": "Kelowna",
+      "province": "BC",
+      "postal_code": "V1V 1V1"
+    },
+    "role": "driver",
+    "is_active": true,
+    "password_hash": "scrypt$16384$8$1$15db5d177853e613d7a02172db068a7d$057c93c6838b7c2644e74670eff7cb13e61e2aed828b472b5fad8bed0cf3986e1a6a41079f6b7b94cb5a425205423f24caebb6b6e3a6abf584de30dcd72b36aa"
+  },
+  {
+    "id": 6,
+    "name": "Drew Driver",
+    "email": "driver2@bytebites.demo",
+    "phone": "250-555-0106",
+    "delivery_address": {
+      "address": "66 Pandosy St",
+      "city": "Kelowna",
+      "province": "BC",
+      "postal_code": "V1V 1V1"
+    },
+    "role": "driver",
+    "is_active": true,
+    "password_hash": "scrypt$16384$8$1$e96cb635da2db7894326130cbd12e732$f76767374b8dfc40c677c3197451b55540eba5ea5c3fc27a691ed5250d960d4b5466f1a3c928fa586cfcb193902988d289df0e81218e5d0ea6b5609e9885fa30"
+  }
+]
