@@ -1308,3 +1308,27 @@
   approved the diff. `git diff --check` and `git diff --exit-code data/`
   passed.
 - Reference: [issue #154](https://github.com/DavidZ666/Food_delivery/issues/154).
+
+## Browser fulfillment workflow tests (#166)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: Claude Code (Claude Opus).
+- Artifacts: `tests/browser/fixtures.mjs` and
+  `tests/browser/fulfillment.spec.mjs`.
+- Purpose and influence: add test-only admin and driver accounts to the
+  browser fixture and drive one order through the real UI with four roles
+  (customer checkout, owner order board, admin dispatch and driver assignment,
+  driver pickup and delivery, customer status history with the driver name,
+  admin revenue report, persistence after a server restart), plus a test that
+  customers can cancel placed orders but not orders the restaurant has
+  started, and that cancelled orders add no revenue. Locators use roles and
+  labels, with one browser context per role.
+- Validation: `FOOD_DELIVERY_PYTHON=.venv/bin/python npm run test:e2e`
+  reported `30 passed` on two consecutive runs. Temporarily changing the
+  expected delivered-order count in the revenue assertion made the
+  fulfillment test fail, then it was restored.
+  `PYTHONWARNDEFAULTENCODING=1 .venv/bin/python -X utf8 -m pytest tests -q
+  --strict-config --strict-markers` reported `1572 passed`.
+  `node --test "tests/frontend/*.test.mjs"` reported `# pass 183` and
+  `# fail 0`. `git diff --exit-code data/` and `git diff --check` passed.
+- Reference: [issue #166](https://github.com/DavidZ666/Food_delivery/issues/166).
