@@ -1,5 +1,5 @@
 import { apiRequest } from "./api.js";
-import { getCustomer } from "./session.js";
+import { getCustomer, getToken } from "./session.js";
 import { createFormUi } from "./form-ui.js";
 
 const accessStatus = document.querySelector("#access-status");
@@ -94,12 +94,12 @@ async function loadMenu() {
 function editItem(item) {
   editingItem = item;
 
-  form.elements.name.value = item.name;
-  form.elements.description.value = item.description;
-  form.elements.price.value = item.price;
-  form.elements.category.value = item.category;
-  form.elements.image.value = item.image;
-  form.elements.is_available.checked = item.is_available;
+  form.elements.name.value = item.name ?? "";
+  form.elements.description.value = item.description ?? "";
+  form.elements.price.value = item.price ?? "";
+  form.elements.category.value = item.category ?? "";
+  form.elements.image.value = item.image ?? "";
+  form.elements.is_available.checked = Boolean(item.is_available);
 
   document.querySelector("#item-form-heading").textContent = "Edit menu item";
   document.querySelector("#save-item").textContent = "Save changes";
@@ -122,7 +122,7 @@ async function removeItem(item) {
 
   try {
     await apiRequest(
-      `/restaurants/${restaurantId}/menu/${item.product_id}`,
+      `/restaurants/${encodeURIComponent(restaurantId)}/menu/${encodeURIComponent(item.product_id)}`,
       { method: "DELETE" }
     );
     await loadMenu();
@@ -149,7 +149,7 @@ form.addEventListener("submit", async (event) => {
     return;
   }
 
-  if (!values.price || values.price <= 0) {
+  if (!Number.isFinite(values.price) || values.price <= 0) {
     formUi.showFieldErrors({ price: "Enter a valid price." });
     return;
   }
@@ -160,16 +160,21 @@ form.addEventListener("submit", async (event) => {
   }
 
   try {
+    const wasEditing = Boolean(editingItem);
     const path = editingItem
-      ? `/restaurants/${restaurantId}/menu/${editingItem.product_id}`
-      : `/restaurants/${restaurantId}/menu`;
+      ? `/restaurants/${encodeURIComponent(restaurantId)}/menu/${encodeURIComponent(editingItem.product_id)}`
+      : `/restaurants/${encodeURIComponent(restaurantId)}/menu`;
 
     await apiRequest(path, {
-      method: editingItem ? "PATCH" : "POST",
+      method: wasEditing ? "PATCH" : "POST",
       body: values,
     });
 
     resetForm();
+    formUi.showStatus(
+      wasEditing ? "Menu item updated." : "Menu item added.",
+      "success"
+    );
     await loadMenu();
   } catch (error) {
     formUi.showStatus(error.message, "error");
@@ -194,7 +199,7 @@ document.querySelector("#cancel-edit").addEventListener("click", resetForm);
 async function initializePage() {
   const customer = getCustomer();
 
-  if (!customer || !["restaurant_owner", "admin"].includes(customer.role)) {
+  if (!getToken() || !customer || !["restaurant_owner", "admin"].includes(customer.role)) {
     accessStatus.textContent =
       "You must be a restaurant owner or admin to manage menus.";
     return;
@@ -203,6 +208,7 @@ async function initializePage() {
   management.hidden = false;
   accessStatus.textContent = "Loading restaurants...";
   await loadRestaurants();
+  accessStatus.textContent = "";
 }
 
 initializePage();
