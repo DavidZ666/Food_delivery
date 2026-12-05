@@ -444,6 +444,7 @@ and mobile layout from 320px.
 | Account | /app/account.html | `GET` + `PATCH /customers/{customer_id}`, `POST /customers/{customer_id}/deactivate` |
 | Your orders | /app/orders.html (one order: ?id={order_id}) | `GET /customers/{customer_id}/orders[/{order_id}]`, `POST /customers/{customer_id}/orders/{order_id}/cancel` |
 | Order board (owner, admin) | /app/manage-orders.html | `GET /orders`, `POST /orders/{order_id}/status`, `POST /orders/{order_id}/cancel` |
+| Manage Menu (owner, admin) | /app/manage-menu.html | `GET /restaurants`, `GET` + `POST` + `PATCH` + `DELETE /restaurants/{restaurant_id}/menu[/{product_id}]` |
 | Dispatch (admin) | /app/dispatch.html | `GET /orders?status=ready_for_pickup`, `GET /deliveries`, `GET /drivers`, `POST /orders/{order_id}/deliveries`, `PUT /deliveries/{delivery_id}/driver`, `POST /deliveries/{delivery_id}/cancel` |
 | My deliveries (driver) | /app/my-deliveries.html | `GET /drivers/me/deliveries`, `POST /deliveries/{delivery_id}/status` |
 | Reports (admin) | /app/reports.html | `GET /reports/revenue-by-restaurant`, `GET /reports/top-menu-items`, `GET /reports/order-status-counts` |
@@ -496,15 +497,21 @@ The JS is split up so most of it can be tested:
 
 ## API Endpoints
 
-See [the M1 API contract](docs/API_CONTRACT.md) for field rules, request/response
-examples, PATCH differences, errors, ID allocation and storage limits. `/docs` provides
-executable examples; `/openapi.json` provides their machine-readable schemas.
+See [the API contract](docs/API_CONTRACT.md) for field rules, request/response
+examples, PATCH differences, errors, ID allocation and storage limits across all
+M1–M3 endpoints (restaurants, menus, customers, auth, carts, checkout, orders,
+deliveries and reports). `/docs` provides executable examples; `/openapi.json`
+provides their machine-readable schemas.
 
 The contract examples are exercised with isolated data:
 
 ```bash
 python -m pytest tests/test_api_contract.py -v
 ```
+
+Core restaurant and menu endpoints (see [the API contract](docs/API_CONTRACT.md)
+and `/docs` for the full list including customer, cart, checkout, order
+lifecycle, delivery and reporting routes):
 
 
 | Method | Path | Description |
@@ -529,13 +536,16 @@ Open these URLs while the server is running:
 
 ### Create a restaurant
 
-Send `POST /restaurants` with the required `name`, `cuisine` and `location`
-(address, city, province, postal_code). Required text is trimmed and must be
-nonblank. Optional `description`, `logo_url` and `hours` use the existing
-restaurant response fields. Hours contain optional weekday strings.
+Send `POST /restaurants` with a `restaurant_owner` or `admin` bearer token (see
+[Using the API directly](#using-the-api-directly)) and the required `name`,
+`cuisine` and `location` (address, city, province, postal_code). Required text
+is trimmed and must be nonblank. Optional `description`, `logo_url` and `hours`
+use the existing restaurant response fields. Hours contain optional weekday
+strings.
 
 ```bash
 curl -X POST http://127.0.0.1:8000/restaurants \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"name":"New Café","cuisine":"Fusion","location":{"address":"3 Main St","city":"Kelowna","province":"BC","postal_code":"V1V 1V3"}}'
 ```
@@ -693,6 +703,15 @@ Tests cover:
 - The whole customer to order workflow through the API, including a price
   change before checkout and a restart, and a check that add to cart and checkout
   reject the same menu items (`tests/test_m2_integration.py`).
+- Milestone 3 end-to-end fulfillment, order lifecycle and cancellation,
+  historical snapshot integrity, delivery dispatch and completion, read-only
+  reports, the full role authorization matrix, persistence-failure recovery,
+  OpenAPI contract alignment, demo-data seeding, and `docs/milestone3/` release
+  artifact parity (`tests/test_m3_integration.py`, `tests/test_order_lifecycle.py`,
+  `tests/test_order_cancellation.py`, `tests/test_order_history_integrity.py`,
+  `tests/test_delivery_dispatch.py`, `tests/test_delivery_progress.py`,
+  `tests/test_reports_api.py`, `tests/test_seed_demo.py`,
+  `tests/test_release_artifacts.py`, and `tests/browser/fulfillment.spec.mjs`).
 - The shared menu item lookup used by the cart and checkout (`tests/test_catalog.py`).
 - The frontend pages get served, and the form fields match the API's
   `RestaurantCreate`/`RestaurantUpdate` models (`tests/test_frontend.py`).
@@ -748,8 +767,11 @@ IDs return HTTP 422. See `/docs` for response fields.
 
 ### Create a menu item (#46)
 
+Requires a `restaurant_owner` or `admin` bearer token:
+
 ```bash
 curl -X POST http://127.0.0.1:8000/restaurants/1/menu \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"name":"Soup","category":"Main","price":5.5}'
 ```
@@ -799,8 +821,11 @@ fields remain ignored to preserve the existing API contract.
 
 ### Menu update persistence (#49)
 
+Requires a `restaurant_owner` or `admin` bearer token:
+
 ```bash
 curl -X PATCH http://127.0.0.1:8000/restaurants/1/menu/1 \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"price":6.5,"is_available":false}'
 ```

@@ -1217,9 +1217,9 @@
   (Colima was not running).
 - Reference: [issue #171](https://github.com/DavidZ666/Food_delivery/issues/171).
 
-
 ## Customer order status and cancellation (#145)
 
+- Student: Yihang Zhao (GitHub `DavidZ666`).
 - Label: AI-GENERATED. Tool: OpenAI Codex.
 - Artifacts: customer order helpers, shared order view, orders page, checkout
   confirmation, and associated Node/browser tests.
@@ -1231,6 +1231,7 @@
   Stored-name checkout rendering and five delivery labels were verified.
   `git diff --check` and `git diff --exit-code data/` passed; the removed live-name
   helper has no remaining references in frontend or tests.
+- PR: #202.
 
 ## M3 OpenAPI and API contract alignment check (#162)
 
@@ -1377,3 +1378,26 @@
   $3.99, and the menu API returned the new values.
 - Reference: [PR #203](https://github.com/DavidZ666/Food_delivery/pull/203),
   [issue #172](https://github.com/DavidZ666/Food_delivery/issues/172).
+
+## M3 pre-release review fixes and documentation alignment (#172)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: Google Antigravity (Gemini 4 Neon).
+- Artifacts: `frontend/js/manage-menu.js`, `tests/test_frontend.py`,
+  `README.md`, `docs/API_CONTRACT.md`, `docs/milestones/M3.md`,
+  `docs/PROVENANCE.md`, `app/repositories/product_repo.py`,
+  `scrum/2026-12-04-m3-overview.md`.
+- Purpose and influence: fix review findings on Manage Menu (clear the stuck
+  "Loading restaurants..." banner after load, verify the bearer token alongside
+  the stored customer, encode path segments, guard against non-finite prices
+  and null optional fields, announce save confirmation, and assert the assets
+  are served), add Manage Menu to the README page table and M3 evidence index,
+  update legacy curl/M1-M2 doc phrasing, add missing EOF newlines, and complete
+  the `#145` provenance attribution.
+- Validation: `PYTHONWARNDEFAULTENCODING=1 .venv/bin/python -X utf8 -m pytest
+  tests -q --strict-config --strict-markers` reported `1856 passed`;
+  `node --test "tests/frontend/*.test.mjs"` reported `# pass 183`, `# fail 0`;
+  `FOOD_DELIVERY_PYTHON=.venv/bin/python npm run test:e2e` reported `32 passed`;
+  `git diff --exit-code data/` and `git diff --check` passed.
+- Reference: [issue #172](https://github.com/DavidZ666/Food_delivery/issues/172),
+  [PR #203](https://github.com/DavidZ666/Food_delivery/pull/203).

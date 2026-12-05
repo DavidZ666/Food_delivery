@@ -115,10 +115,13 @@ def test_home_page_links_to_management_forms(client):
     ("/app/js/order-view.js", "text/javascript"),
     ("/app/dispatch.html", "text/html"),
     ("/app/my-deliveries.html", "text/html"),
+    ("/app/manage-menu.html", "text/html"),
     ("/app/js/deliveries.js", "text/javascript"),
     ("/app/js/delivery-cards.js", "text/javascript"),
     ("/app/js/dispatch.js", "text/javascript"),
     ("/app/js/my-deliveries.js", "text/javascript"),
+    ("/app/js/manage-menu.js", "text/javascript"),
+    ("/app/js/menu-management.js", "text/javascript"),
     ("/app/css/styles.css", "text/css"),
 ])
 def test_frontend_assets_are_served(client, path, content_type):
