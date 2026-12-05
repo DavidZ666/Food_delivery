@@ -23,6 +23,7 @@ const order = {
   subtotal: 10,
   total: 10,
   status: "placed",
+  status_history: [{ status: "placed", at: "2026-11-20T23:32:36Z" }],
   created_at: "2026-11-20T23:32:36Z",
 };
 

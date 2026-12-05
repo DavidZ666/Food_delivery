@@ -173,6 +173,7 @@ async function expectOrderSnapshot(container, order) {
   await expect(container).toBeVisible();
   await expect(container).toContainText(`#${order.order_id}`);
   await expect(container).toContainText(order.delivery_address.address);
+  await expect(container).toContainText(order.restaurant_name);
 
   for (const item of order.items) {
     const row = container.locator("tbody tr").filter({
