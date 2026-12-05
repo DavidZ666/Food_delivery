@@ -45,6 +45,5 @@ export async function cancelAsManagement(orderId, request = apiRequest) {
 export const itemSummary = (order) =>
   order.items.map((item) => `${item.quantity} × ${item.name}`).join(", ");
 
-// orders placed before the name snapshot (#147) only carry the id
-export const restaurantText = (order) =>
-  typeof order.restaurant_name === "string" ? order.restaurant_name : `Restaurant #${order.restaurant_id}`;
+// shared with the customer orders page (#145)
+export { restaurantText } from "./orders.js";

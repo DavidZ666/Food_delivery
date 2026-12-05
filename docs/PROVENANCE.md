@@ -1261,3 +1261,24 @@
   files after a failed write failed 9 persistence cases.
   `git diff --exit-code data/` and `git diff --check` passed.
 - Reference: [issue #165](https://github.com/DavidZ666/Food_delivery/issues/165).
+
+## Customer order status, history and cancellation (#145)
+
+- Student: Zihan Tao (GitHub `freesialuo`).
+- Label: AI-GENERATED. Tool: Claude Code (Claude Opus).
+- Artifacts: `frontend/js/orders.js`, `frontend/js/order-view.js`,
+  `frontend/js/orders-page.js`, `frontend/js/cart-ui.js`,
+  `frontend/js/order-board.js`, `frontend/orders.html`,
+  `frontend/css/styles.css`, `tests/frontend/orders.test.mjs`,
+  `tests/frontend/checkout.test.mjs`, `tests/browser/workflow.spec.mjs`
+  and `README.md`.
+- Purpose and influence: show customers status labels, the stored
+  restaurant name, the status history and delivery progress, and add a
+  two-step cancel for placed orders. `fetchRestaurantNames` was removed so no
+  page labels orders with today's restaurant names.
+- Validation: `PYTHONWARNDEFAULTENCODING=1 .venv/bin/python -X utf8 -m pytest
+  tests -q --strict-config --strict-markers` reported `1564 passed`.
+  `node --test "tests/frontend/*.test.mjs"` reported `pass 163`, `fail 0`.
+  `npx playwright test` reported `28 passed`. `git diff --exit-code data/` and
+  `git diff --check` passed.
+- Reference: [issue #145](https://github.com/DavidZ666/Food_delivery/issues/145).

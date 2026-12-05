@@ -24,6 +24,7 @@ const order = {
   total: 10,
   status: "placed",
   created_at: "2026-11-20T23:32:36Z",
+  status_history: [{ status: "placed", at: "2026-11-20T23:32:36Z" }],
 };
 
 // load() runs first with the full cart, then `respond` handles everything after
